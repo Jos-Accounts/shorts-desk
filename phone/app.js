@@ -121,7 +121,7 @@ async function accountState(a,s,posts){
   problems.push(...(health.problems||[]));
   if(a==='hadith'&&health.checked_at&&t-Date.parse(health.checked_at)>30*36e5)problems.push('The daily Hadith health check on GitHub has not run for 30+ hours');
   const future=Object.keys(byDay).filter(d=>d>today).sort();
-  if(future.length<7)problems.push(`Only ${future.length} video${future.length!==1?'s':''} left after today. Make and approve new ones.`);
+  if(future.length<7)problems.push(`Only ${future.length} video${future.length!==1?'s':''} left after today. ${a==='hadith'?'Ask Claude for new ones.':'Make and approve new ones.'}`);
   return {today:state(today),upcoming:future.slice(0,14).map(state).filter(Boolean),left:future.length,last:future.at(-1)||null,post_time:time,platforms:plats,problems};
 }
 
@@ -190,6 +190,7 @@ async function getState(){
 const start=(file,inputs)=>gh(`/actions/workflows/${file}/dispatches`,{method:'POST',body:{ref:'main',inputs}});
 const act={
   async make(a,n){
+    if(PAUSED[a])throw new Oops(PAUSED[a]);
     if(!(n>=1&&n<=MOST))throw new Oops(`Choose between 1 and ${MOST} videos`);
     if(['starting','running'].includes((await makingOf(a)).state))throw new Oops('Videos are already being made for this account');
     await start(MAKERS[a],{count:String(n)});asked[a]=Date.now();
@@ -296,6 +297,7 @@ function followers(a){
     return `<div><b class="num">${now}</b><span class="soft small">${PLAT[p]} followers${diff?`, ${diff>0?'+':'−'}${Math.abs(diff)} this week`:''}</span></div>`;
   }).join('');
 }
+const PAUSED={hadith:'New Hadith videos are paused here for now: the old maker reuses the same few scenes. Each hadith is getting its own scene; finished videos appear in Review.'};
 function maker(a){
   const m=S.making[a],n=want[a];
   if(m.state==='starting'||m.state==='running'){
@@ -309,6 +311,7 @@ function maker(a){
       <div class="top"><span role="status">${esc(now)}…</span>${m.state==='running'?`<button class="btn quiet bad" data-do="stop" data-a="${a}" ${busy?'disabled':''}>Stop</button>`:''}</div>
       <p class="soft small">This runs on GitHub. You can close this page.</p></div>`;
   }
+  if(PAUSED[a])return `<p class="soft small">${PAUSED[a]}</p>`;
   return `${m.state==='failed'?`<p class="why"><b>The last batch did not finish.</b> ${esc(m.why)} <a class="small" href="${esc(m.url)}" target="_blank" rel="noopener">Details</a></p>`:''}
     <div class="make">
       <div class="step"><button data-do="less" data-a="${a}" aria-label="Fewer videos" ${n<=1?'disabled':''}>−</button><output class="num">${n}</output><button data-do="more" data-a="${a}" aria-label="More videos" ${n>=S.most?'disabled':''}>+</button></div>
