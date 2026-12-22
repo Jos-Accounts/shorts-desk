@@ -27,6 +27,7 @@ META = ROOT / "hadith-render" / "meta"
 SCRIPTS = ROOT / "hadith-voice" / "batch"
 VOICES = ROOT / "hadith-voice" / "out"
 REJECTED = ROOT / "hadith" / "rejected.json"   # names the owner did not want
+HELD = ROOT / "hadith" / "on-hold.json"        # older texts set aside by the owner: the button makes a new video instead
 API = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{}.min.json"
 BOOKS = {  # chapters about faith, worship, character, kindness, remembrance and the hereafter
     "bukhari": {2, 3, 8, 9, 10, 19, 24, 30, 46, 52, 59, 66, 70, 75, 78, 79, 80, 81},
@@ -389,6 +390,7 @@ def ideas(count: int) -> list[str]:
     options = [h for h in options if f"{h['book'][0]}{h['number']}" not in have]
     random.shuffle(options)
     print(f"{len(options)} short sahih hadiths not used yet", flush=True)
+    have_scene = [s for s in SCENES if (ROOT / "hadith" / "videos" / f"hadith-{s}-h1.mp4").exists()]
     made, scenes_used, rounds = [], recent_scenes(), 0
     while len(made) < count and len(options) >= 8 and rounds < count * 4 + 4:
         rounds += 1
@@ -404,7 +406,7 @@ def ideas(count: int) -> list[str]:
         if not is_new(h["arabic"], seen):  # the same saying can appear in both books
             continue
         lines = split_lines(h["arabic"])
-        free = [s for s in SCENES if s not in scenes_used[-6:]]
+        free = [s for s in have_scene if s not in scenes_used[-6:]] or have_scene
         note = ""
         for attempt in range(3):
             try:
@@ -439,6 +441,7 @@ def unfinished() -> list[str]:
     """Entries with text but no video, oldest first (left over when an earlier run stopped half way)."""
     made = {re.sub(r"^hadith-|-[hv]\d+$", "", p.stem) for d in ("videos", "drafts") for p in (ROOT / "hadith" / d).glob("*.mp4")}
     refused = set(json.loads(REJECTED.read_text(encoding="utf-8"))) if REJECTED.exists() else set()
+    refused |= set(json.loads(HELD.read_text(encoding="utf-8"))) if HELD.exists() else set()
     return sorted(p.stem for p in META.glob("*.json")
                   if p.stem not in made | refused and (SCRIPTS / f"{p.stem}.txt").exists())
 
