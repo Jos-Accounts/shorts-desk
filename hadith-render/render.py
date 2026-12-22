@@ -251,11 +251,11 @@ def render(name: str, target: str | None = None) -> None:
         (tmp / "mask.png").write_bytes(page.screenshot(type="png"))
         if own:   # its text area is already calm
             (tmp / "mask.png").write_bytes((HERE / "clear.png").read_bytes())
-        # GitHub's ffmpeg leaves the last 8 columns black when 1080 wide turns into gbrp; 1088 is safe.
-        graph = (f"[0:v]setpts=PTS*{total / dur},fps={FPS},scale={W}:{H},pad={W + 8}:{H},format=gbrp,crop={W}:{H}:0:0,split[bg][edge];"
+        # Not gbrp here: GitHub's ffmpeg (8.0.1) then leaves the last 8 columns of the picture black.
+        graph = (f"[0:v]setpts=PTS*{total / dur},fps={FPS},scale={W}:{H},format=yuv444p,split[bg][edge];"
                  f"[edge]crop=50:{TOP}:2:0,scale=5:{TOP}:flags=area,median=radius=2:radiusV=25,avgblur=sizeX=1:sizeY=6,crop=1:{TOP}:2:0,scale={W}:{TOP}:flags=neighbor[sky];"
-                 f"[3:v]format=gray[mask];[sky][mask]alphamerge[cover];[bg][cover]overlay=0:0:format=gbrp[clean];"
-                 f"[clean][1:v]overlay=0:0:format=gbrp,format=yuv420p[v]")
+                 f"[3:v]format=gray[mask];[sky][mask]alphamerge[cover];[bg][cover]overlay=0:0:format=yuv444[clean];"
+                 f"[clean][1:v]overlay=0:0:format=yuv444,format=yuv420p[v]")
         subprocess.run(
             ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(donor), "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "png",
              "-i", str(tmp / "text.pngs"), "-i", str(tmp / "voice.wav"), "-loop", "1", "-framerate", str(FPS), "-i", str(tmp / "mask.png"), "-filter_complex", graph, "-map", "[v]", "-map", "2:a",
