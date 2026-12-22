@@ -1,0 +1,52 @@
+name: Phone app data
+
+# Pictures, follower numbers and "did it go out" for the phone app (phone/).
+# Reads Buffer, never changes it. Saves into phone-data/.
+on:
+  schedule:
+    - cron: "43 15 * * *"   # 18:43 Riyadh, after the Hadith post
+    - cron: "47 18 * * *"   # 21:47 Riyadh, after the Quran post
+  workflow_run:
+    workflows: ["Make Quran videos", "Make Hadith videos"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "pictures, posts or all"
+        default: all
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: phone-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+      BUFFER_API_KEY_HADITH: ${{ secrets.BUFFER_API_KEY_HADITH }}
+      GITHUB_TOKEN: ${{ github.token }}
+      VIDEO_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/hadith/videos
+      ASKED: ${{ github.event_name == 'workflow_run' && 'pictures' || github.event_name == 'schedule' && 'all' || inputs.what }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          if [ "$ASKED" = all ]; then pip install -q playwright && playwright install --with-deps chromium >/dev/null; fi
+      - name: Update
+        run: python phone-data/update.py "$ASKED"
+      - name: Save
+        if: always()
+        run: bash maker/save.sh "Phone app data $(date -u +%F)" phone-data/thumbs phone-data/posts.json phone-data/stats.json

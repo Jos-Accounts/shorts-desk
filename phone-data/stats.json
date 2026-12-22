@@ -1,0 +1,197 @@
+{
+ "at": "2026-12-22T12:48:26.220102+03:00",
+ "days": {
+  "2026-12-02": {
+   "quran": {
+    "tiktok": {
+     "followers": 2,
+     "likes": 873,
+     "posts": 9
+    },
+    "instagram": {
+     "followers": 1,
+     "posts": 7
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 2,
+     "likes": 16,
+     "posts": 3
+    },
+    "instagram": {
+     "followers": 1,
+     "posts": 10
+    }
+   }
+  },
+  "2026-12-03": {
+   "quran": {
+    "tiktok": {
+     "followers": 5,
+     "likes": 937,
+     "posts": 10
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 7
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 2,
+     "likes": 58,
+     "posts": 4
+    },
+    "instagram": {
+     "followers": 1,
+     "posts": 11
+    }
+   }
+  },
+  "2026-12-05": {
+   "quran": {
+    "tiktok": {
+     "followers": 5,
+     "likes": 1234,
+     "posts": 11
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 9
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 6,
+     "likes": 136,
+     "posts": 6
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 13
+    }
+   }
+  },
+  "2026-12-06": {
+   "quran": {
+    "tiktok": {
+     "followers": 6,
+     "likes": 1365,
+     "posts": 13
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 10
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 15,
+     "likes": 265,
+     "posts": 7
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 14
+    }
+   }
+  },
+  "2026-12-07": {
+   "quran": {
+    "tiktok": {
+     "followers": 10,
+     "likes": 1486,
+     "posts": 13
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 11
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 17,
+     "likes": 277,
+     "posts": 8
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 15
+    }
+   }
+  },
+  "2026-12-08": {
+   "quran": {
+    "tiktok": {
+     "followers": 10,
+     "likes": 1596,
+     "posts": 14
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 12
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 25,
+     "likes": 346,
+     "posts": 9
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 16
+    }
+   }
+  },
+  "2026-12-21": {
+   "quran": {
+    "tiktok": {
+     "followers": 20,
+     "likes": 3578,
+     "posts": 28
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 26
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 47,
+     "likes": 877,
+     "posts": 21
+    },
+    "instagram": {
+     "followers": 10,
+     "posts": 28
+    }
+   }
+  },
+  "2026-12-22": {
+   "quran": {
+    "tiktok": {
+     "followers": 20,
+     "likes": 3628,
+     "posts": 28
+    },
+    "instagram": {
+     "followers": 2,
+     "posts": 26
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 48,
+     "likes": 919,
+     "posts": 21
+    },
+    "instagram": {
+     "followers": 10,
+     "posts": 28
+    }
+   }
+  }
+ }
+}

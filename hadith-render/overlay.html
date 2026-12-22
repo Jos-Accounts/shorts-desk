@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Aref+Ruqaa&family=Cairo:wght@800&family=Inter:wght@500;600&display=block">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1010px;overflow:hidden;background:transparent;color:var(--ink)}
+canvas{position:absolute;inset:0}
+div{position:absolute}
+.ar{direction:rtl;font-family:Cairo,Amiri,sans-serif;font-weight:800}
+.ruqaa{direction:rtl;font-family:'Aref Ruqaa',serif}
+.lat{font-family:Inter,Amiri,sans-serif}
+#handle{left:58px;top:175px;background:#1e4a39;color:#f3e8d0;border-radius:16px;padding:7px 24px;font:600 31px Inter,sans-serif}
+#handle i{font-style:normal;opacity:.6}
+#short{right:58px;top:182px;font-size:30px}
+#label{left:0;width:1080px;top:325px;text-align:center;font-size:36px;opacity:.85}
+#cap{left:60px;width:960px;top:395px;text-align:center;font-size:98px;line-height:1.45}
+#cap span{display:inline-block;margin:0 11px}
+#en{left:80px;width:920px;top:775px;text-align:center;font:500 33px/1.4 Inter,Amiri,sans-serif;opacity:.85}
+#hook{left:0;width:1080px;top:600px;display:flex;justify-content:center}
+#hook p{background:#1e4a39;color:#f3e8d0;border-radius:34px;padding:44px 62px 20px;font-size:68px;line-height:1.55;text-align:center;max-width:980px}
+#src{left:0;width:1080px;top:830px;display:flex;justify-content:center}
+#src p{background:#1e4a39;color:#f3e8d0;border-radius:44px;padding:8px 40px;display:flex;gap:20px;align-items:center;white-space:nowrap;flex:none}
+#src .ar{font-size:35px}#src .lat{font-size:24px;opacity:.75}
+</style>
+</head>
+<body>
+<canvas id="sky" width="1080" height="1010"></canvas>
+<div id="handle"><i>@</i>Haditho_97</div>
+<div id="short" class="ruqaa"></div>
+<div id="label" class="ruqaa"></div>
+<div id="cap" class="ar"></div>
+<div id="en" class="lat"></div>
+<div id="hook"><p class="ar"></p></div>
+<div id="src"><p><span class="ar"></span><span class="lat"></span></p></div>
+<script>
+const $=s=>document.querySelector(s);
+let D,shown=-1;
+const plain=w=>w.replace(/[\u064B-\u0652\u0670.،,:…؟!«»]/g,'');
+const paint=(words,list)=>words.map(w=>`<span style="color:${list.some(a=>plain(a)===plain(w))?'var(--accent)':'inherit'}">${w}</span>`);
+const mix=(a,b,k)=>`rgb(${a.map((v,n)=>Math.round(v+(b[n]-v)*k))})`;
+function tint(t){  // dark text on a bright sky, light text on a dark one, turning over within half a second
+  const n=D.light.length,at=x=>D.light[Math.min(n-1,Math.max(0,Math.round(x/D.every)))];
+  let k=0;for(let i=-4;i<=4;i++)k+=at(t+i*0.06)<150?1/9:0;
+  document.body.style.setProperty('--ink',mix([30,74,57],[243,232,208],k));
+  document.body.style.setProperty('--accent',mix([181,83,47],[242,163,108],k));
+  return k.toFixed(2);
+}
+function fit(){  // two sources on one line; call when the fonts are there
+  const wide=$('#src p').offsetWidth;if(wide>940)$('#src p').style.zoom=940/wide;
+}
+function setup(d){
+  D=d;
+  $('#short').textContent=d.short;
+  $('#hook p').innerHTML=paint(d.hook.split(' '),d.hookAccent).join(' ').replaceAll('inherit','#f3e8d0').replaceAll('var(--accent)','#f2a36c');
+  $('#src .ar').textContent=d.sourceAr;$('#src .lat').textContent=d.sourceEn;
+}
+function skyMask(){  // white where the sky covers the donor's own text, fading to black
+  const c=$('#sky').getContext('2d'),[a,b]=D.fade,g=c.createLinearGradient(0,a,0,b);
+  g.addColorStop(0,'#fff');g.addColorStop(1,'#000');c.fillStyle=g;c.fillRect(0,0,1080,1010);
+  document.querySelectorAll('body>div').forEach(e=>e.style.display='none');
+}
+function fontsOk(){return ['800 40px Cairo','40px "Aref Ruqaa"','500 40px Inter'].every(f=>document.fonts.check(f,'اب a'))}
+const clamp=v=>Math.max(0,Math.min(1,v));
+function seek(t){
+  const hook=t<D.lead?1:clamp(1-(t-D.lead)/0.25);
+  const src=clamp((t-D.sourceAt)/0.4);
+  let i=-1;D.scenes.forEach((s,n)=>{if(t>=s.at)i=n});
+  const s=D.scenes[i];
+  if(i!==shown){
+    shown=i;
+    $('#label').textContent=s?s.label:'';
+    $('#cap').innerHTML=s?paint(s.words.map(w=>w[0]),s.accent).join(''):'';
+    $('#en').textContent=s&&s.en?`“${s.en}”`:'';
+    $('#src').style.top=Math.max(830,$('#en').offsetTop+$('#en').offsetHeight+16)+'px';  // below a two-line translation
+  }
+  const state=[tint(t),i,hook.toFixed(2),src.toFixed(2)];
+  if(s){
+    [...$('#cap').children].forEach((el,n)=>{
+      const k=clamp((t-s.words[n][1]+0.05)/0.25);
+      el.style.opacity=k;el.style.filter=k<1?`blur(${(1-k)*8}px)`:'none';state.push(k.toFixed(2));
+    });
+    const e=clamp((t-s.at)/0.5);$('#en').style.opacity=0.85*e;state.push(e.toFixed(2));
+  }
+  $('#hook').style.opacity=hook;$('#src').style.opacity=src;
+  return state.join();
+}
+</script>
+</body>
+</html>

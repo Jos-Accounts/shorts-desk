@@ -1,0 +1,95 @@
+name: Make Quran videos
+run-name: Make ${{ inputs.count }} Quran videos
+
+# Started by the "Make videos" button in Shorts Desk. Does everything: picks new
+# passages, gets text, translation and recitation, searches for background
+# footage, renders and checks. The result waits in quran/drafts.json; nothing is
+# posted before it is approved.
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "How many videos"
+        default: "3"
+      fresh:
+        description: "Skip the prepared list and choose brand-new passages"
+        type: boolean
+        default: false
+      again:
+        description: "Started by itself after GitHub lost the machine"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write   # to start over when GitHub loses the machine
+
+concurrency:
+  group: make-quran
+  cancel-in-progress: false
+
+env:
+  MAKER_MODEL: gemma4:12b
+  PYTHONUTF8: "1"
+
+jobs:
+  make:
+    name: Make Quran videos
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    outputs:
+      ended: ${{ steps.ended.outputs.ended }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Getting ready
+        env:
+          COUNT: ${{ inputs.count }}
+        run: |
+          case "$COUNT" in ''|*[!0-9]*) echo "::error::The number of videos is not valid"; exit 1;; esac
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install -q requests pillow playwright && playwright install --with-deps chromium >/dev/null
+          # Gelasio has the same letter widths as Georgia, the font of the English line on the PC.
+          mkdir -p ~/.fonts && curl -fsSL --retry 5 -o ~/.fonts/Gelasio.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/gelasio/Gelasio%5Bwght%5D.ttf"
+          fc-cache -f && fc-match Georgia
+          bash maker/start_model.sh
+
+      - name: Choosing passages
+        env:
+          COUNT: ${{ inputs.count }}
+          FRESH: ${{ inputs.fresh && '--new' || '' }}
+        run: python quran-make/make.py ideas "$COUNT" $FRESH
+
+      - name: Finding background footage
+        run: python quran-make/make.py footage
+
+      - name: Adding the recitation and rendering
+        run: |
+          bash maker/start_model.sh stop
+          python quran-make/make.py render
+
+      - name: Saving
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python quran-make/make.py upload
+          bash maker/save.sh "New Quran videos $(date -u +%F)" quran quran-make/assets/footage/library.csv
+
+      - name: Mark the end
+        id: ended
+        if: always()
+        run: echo "ended=yes" >> "$GITHUB_OUTPUT"
+
+  # When GitHub loses the machine nothing after that moment runs, so "ended" stays empty.
+  again:
+    name: Start over
+    needs: make
+    if: ${{ failure() && needs.make.outputs.ended != 'yes' && !inputs.again }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run make-quran.yml -R "$GITHUB_REPOSITORY" -f count="${{ inputs.count }}" -f again=true -f fresh="${{ inputs.fresh }}"
