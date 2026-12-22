@@ -125,7 +125,8 @@ async function accountState(a,s,posts){
   return {today:state(today),upcoming:future.slice(0,14).map(state).filter(Boolean),left:future.length,last:future.at(-1)||null,post_time:time,platforms:plats,problems};
 }
 
-const asked={};                 // when a button was pressed, until GitHub lists the run
+const asked=(()=>{try{return JSON.parse(store.get('desk-asked'))||{}}catch{return {}}})();   // when a button was pressed, until GitHub lists the run; kept over a reload
+const keepAsked=()=>store.set('desk-asked',JSON.stringify(asked));
 const runOf=r=>({id:r.id,workflowName:r.name,title:r.display_title,status:r.status,conclusion:r.conclusion,createdAt:r.created_at,updatedAt:r.updated_at,url:r.html_url});
 const known={};                 // finished runs do not change
 async function jobOf(r){
@@ -147,8 +148,8 @@ async function whyFailed(id){
 async function makingOf(a){
   const runs=(await gh(`/actions/workflows/${MAKERS[a]}/runs?per_page=12`)).workflow_runs.map(runOf),top=runs[0];
   if(asked[a]){
-    if(top&&Date.parse(top.createdAt)>=asked[a]-15e3)delete asked[a];
-    else if(Date.now()-asked[a]>12e4){delete asked[a];return {state:'failed',why:'GitHub did not start the video maker. Press the button again.',url:`https://github.com/${REPO}/actions`}}
+    if(top&&Date.parse(top.createdAt)>=asked[a]-15e3){delete asked[a];keepAsked()}
+    else if(Date.now()-asked[a]>12e4){delete asked[a],keepAsked();return {state:'failed',why:'GitHub did not start the video maker. Press the button again.',url:`https://github.com/${REPO}/actions`}}
     else return {state:'starting',steps:[],count:null};
   }
   if(!top)return {state:'idle'};
@@ -192,7 +193,7 @@ const act={
   async make(a,n){
     if(!(n>=1&&n<=MOST))throw new Oops(`Choose between 1 and ${MOST} videos`);
     if(['starting','running'].includes((await makingOf(a)).state))throw new Oops('Videos are already being made for this account');
-    await start(MAKERS[a],{count:String(n)});asked[a]=Date.now();
+    await start(MAKERS[a],{count:String(n)});asked[a]=Date.now();keepAsked();
   },
   async stop(a){
     const m=await makingOf(a);
@@ -296,6 +297,15 @@ function followers(a){
     return `<div><b class="num">${now}</b><span class="soft small">${PLAT[p]} followers${diff?`, ${diff>0?'+':'−'}${Math.abs(diff)} this week`:''}</span></div>`;
   }).join('');
 }
+/* one clear sign on every page: is something being made right now? */
+function live(){
+  const on=KEYS.filter(a=>['starting','running'].includes(S.making[a].state));
+  if(!on.length)return '<div class="live"><i></i><b>Ready</b><span class="soft">Nothing is being made now</span></div>';
+  return on.map(a=>{
+    const m=S.making[a],i=m.steps.findIndex(s=>s.state==='in_progress');
+    return `<div class="live on ${a}" role="status"><i></i><b>Working: ${m.count?many(m.count,`${ACC[a].name} video`):`${ACC[a].name}, starting`}</b><span>${i>=0?`Step ${i+1} of ${m.steps.length}: ${esc(m.steps[i].name)}`:'Waiting for GitHub'}${m.at?`, ${span((Date.now()-new Date(m.at))/MIN)} so far`:''}</span><span class="wait">No need to press again</span></div>`;
+  }).join('');
+}
 function maker(a){
   const m=S.making[a],n=want[a];
   if(m.state==='starting'||m.state==='running'){
@@ -395,6 +405,7 @@ function draw(){
   if(!S)return;
   const n=KEYS.reduce((t,a)=>t+S.drafts[a].length,0);
   mount('#nav',VIEWS.map(v=>`<button data-do="go" data-v="${v}" ${v===view?'aria-current="page"':''}>${v}${v==='Review'&&n?`<i>${n}</i>`:''}</button>`).join(''));
+  mount('#live',live());
   const bad=[...KEYS.flatMap(a=>S.accounts[a].problems.map(p=>`${ACC[a].name}: ${p}`)),
     ...S.failed.filter(r=>!/^Make /.test(r.workflowName)).map(r=>`${JOBS[r.workflowName]||r.workflowName} failed on GitHub (${stamp(r.createdAt)}).`)];
   mount('#notes',bad.length?`<div class="note">${bad.map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:'');

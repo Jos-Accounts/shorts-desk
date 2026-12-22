@@ -82,6 +82,13 @@ button.banner:hover img{transform:scale(1.015)}
 .step button:hover:not(:disabled){color:var(--ink)}
 .step output{min-width:24px;text-align:center;font-weight:650;font-size:15px}
 .why{color:var(--bad);margin-bottom:12px}
+.live{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 14px;padding:12px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--ok)}
+.live.on{background:var(--acc);color:var(--on);border-color:transparent}
+.live.on i{background:currentColor;animation:beat 1s ease-in-out infinite alternate}
+.live .wait{flex-basis:100%;font-weight:600}
+@keyframes beat{to{opacity:.2}}
+.out .live{display:none}
 .run{display:grid;gap:12px}
 .run .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .track{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
@@ -89,7 +96,7 @@ button.banner:hover img{transform:scale(1.015)}
 .track .completed,.track .success{background:var(--acc)}
 .track .in_progress::after{content:"";position:absolute;inset:0;width:45%;border-radius:5px;background:var(--acc);animation:go 1.6s ease-in-out infinite alternate}
 @keyframes go{to{transform:translateX(125%)}}
-@media (prefers-reduced-motion:reduce){.track .in_progress::after{animation:none;width:60%}.banner img{transition:none}}
+@media (prefers-reduced-motion:reduce){.live.on i{animation:none}.track .in_progress::after{animation:none;width:60%}.banner img{transition:none}}
 
 .group{margin-bottom:34px}
 .group>.head{display:flex;align-items:center;gap:12px;margin-bottom:14px;min-height:40px}
@@ -169,7 +176,7 @@ dialog::backdrop{background:#05080ccc}
     <nav id="nav" aria-label="Sections"></nav>
     <div class="clock soft small"><span id="clock" class="num"></span><button class="btn" data-do="refresh">Refresh</button></div>
   </header>
-  <div id="notes" aria-live="polite"></div>
+  <div id="live"></div><div id="notes" aria-live="polite"></div>
   <div id="view"><div class="two"><div class="sk"></div><div class="sk"></div></div></div>
 </main>
 <dialog id="player" aria-label="Video"></dialog>
