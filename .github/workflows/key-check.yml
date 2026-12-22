@@ -6,8 +6,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      BUFFER_API_KEY: ${{ secrets.BUFFER_KEY_QURAN }}
-      HK: ${{ secrets.BUFFER_KEY }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
+      HK: ${{ secrets.BUFFER_HADITH_KEY }}
       EL: ${{ secrets.ELEVEN_KEY }}
     steps:
       - uses: actions/checkout@v4

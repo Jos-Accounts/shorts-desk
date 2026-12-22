@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 30
     env:
       ACCOUNT: hadith
-      BUFFER_API_KEY: ${{ secrets.BUFFER_KEY }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_HADITH_KEY }}
     steps:
       - uses: actions/checkout@v4
 

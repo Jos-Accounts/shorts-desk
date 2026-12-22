@@ -7,4 +7,4 @@ Makes short videos with Quran recitations and authentic hadiths, and posts one a
 - `post.yml`, `hadith-buffer.yml` queue the approved videos.
 - `phone-data.yml` pictures, follower numbers and the post check for the app.
 
-Secrets needed: `BUFFER_KEY_QURAN`, `BUFFER_KEY` (Hadith), `ELEVEN_KEY`.
+Secrets needed: `BUFFER_QURAN_KEY`, `BUFFER_HADITH_KEY`, `ELEVEN_KEY`.

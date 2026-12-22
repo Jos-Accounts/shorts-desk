@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.12"
       - env:
-          BUFFER_API_KEY: ${{ secrets.BUFFER_KEY_QURAN }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
         run: |
           python - <<'PY'
           import post
