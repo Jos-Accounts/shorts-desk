@@ -26,7 +26,7 @@ def explain(code: int, body: str) -> str:
     if "quota" in body or code == 402:
         return "ElevenLabs credits are used up. New voices will work again when the plan renews or is topped up."
     if code in (401, 403):
-        return "ElevenLabs did not accept the key. Renew the ELEVENLABS_API_KEY secret on GitHub."
+        return "ElevenLabs did not accept the key. Renew the ELEVEN_KEY secret on GitHub."
     return f"ElevenLabs answered with error {code}. Try again later."
 
 
@@ -63,7 +63,7 @@ def speak(name: str, key: str) -> None:
 if __name__ == "__main__":
     todo = hadith.without_voice()[:int(sys.argv[1])]
     if todo:
-        secret = os.environ.get("ELEVENLABS_API_KEY") or sys.exit("::error::The ELEVENLABS_API_KEY secret is missing on GitHub.")
+        secret = os.environ.get("ELEVENLABS_API_KEY") or sys.exit("::error::The ELEVEN_KEY secret is missing on GitHub.")
         for item in todo:
             speak(item, secret)
     print(f"voices ready: {len(todo)}")

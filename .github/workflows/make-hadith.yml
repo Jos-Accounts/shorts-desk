@@ -56,7 +56,7 @@ jobs:
 
       - name: Recording the voices
         env:
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVEN_KEY }}
           COUNT: ${{ inputs.count }}
         run: |
           bash maker/start_model.sh stop

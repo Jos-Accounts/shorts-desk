@@ -88,12 +88,12 @@ jobs:
       - name: Show Buffer's post format (dry runs only, read-only)
         if: ${{ inputs.dry_run }}
         env:
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_KEY_QURAN }}
         run: python post.py schema
 
       - name: Queue today's posts in Buffer
         env:
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_KEY_QURAN }}
           PAGES_URL: ${{ steps.deploy.outputs.page_url }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           POST_NOW: ${{ inputs.post_now && '1' || '' }}

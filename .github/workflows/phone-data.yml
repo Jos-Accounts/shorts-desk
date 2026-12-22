@@ -29,8 +29,8 @@ jobs:
     timeout-minutes: 15
     env:
       PYTHONUTF8: "1"
-      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-      BUFFER_API_KEY_HADITH: ${{ secrets.BUFFER_API_KEY_HADITH }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_KEY_QURAN }}
+      BUFFER_API_KEY_HADITH: ${{ secrets.BUFFER_KEY }}
       GITHUB_TOKEN: ${{ github.token }}
       VIDEO_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/hadith/videos
       ASKED: ${{ github.event_name == 'workflow_run' && 'pictures' || github.event_name == 'schedule' && 'all' || inputs.what }}
