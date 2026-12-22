@@ -125,20 +125,20 @@ def followers() -> None:
 
     out: dict = {}
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(locale="en-US")
         for acc, plats in PROFILES.items():
             for plat, handle in plats.items():
                 try:
                     if plat == "tiktok":
-                        page.goto(f"https://www.tiktok.com/@{handle}", timeout=45000)
+                        page.goto(f"https://www.tiktok.com/@{handle}", timeout=30000)
                         page.wait_for_timeout(3000)
                         s = page.evaluate("""() => JSON.parse(document.getElementById(
                             '__UNIVERSAL_DATA_FOR_REHYDRATION__').textContent)
                             .__DEFAULT_SCOPE__['webapp.user-detail'].userInfo.stats""")
                         got = {"followers": s["followerCount"], "likes": s["heartCount"], "posts": s["videoCount"]}
                     else:
-                        page.goto(f"https://www.instagram.com/{handle}/", timeout=45000)
+                        page.goto(f"https://www.instagram.com/{handle}/", timeout=30000)
                         page.wait_for_timeout(4000)
                         meta = page.get_attribute('meta[name="description"]', "content", timeout=5000) or ""
                         m = re.search(r"([\d.,KM]+) Followers, [\d.,KM]+ Following, ([\d.,KM]+) Posts", meta)
@@ -163,5 +163,8 @@ if __name__ == "__main__":
     pictures()
     fine = posts() if what in ("posts", "all") else True
     if what == "all":
-        followers()
+        try:
+            followers()
+        except Exception as exc:  # noqa: BLE001 - numbers are nice to have, the post check is not lost for them
+            print(f"::warning::Follower numbers could not be read: {type(exc).__name__}")
     sys.exit(0 if fine else 1)
