@@ -1,0 +1,88 @@
+name: Make Hadith videos
+run-name: Make ${{ inputs.count }} Hadith videos
+
+# Started by the "Make videos" button in Shorts Desk. Does everything: picks new
+# sahih hadiths, writes the text, makes the voice with ElevenLabs and renders.
+# The result waits in hadith/drafts; nothing is posted before it is approved.
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "How many videos"
+        default: "3"
+      again:
+        description: "Started by itself after GitHub lost the machine"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write   # to start over when GitHub loses the machine
+
+concurrency:
+  group: make-hadith
+  cancel-in-progress: false
+
+env:
+  MAKER_MODEL: writer
+  PYTHONUTF8: "1"
+
+jobs:
+  make:
+    name: Make Hadith videos
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    outputs:
+      ended: ${{ steps.ended.outputs.ended }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Getting ready
+        env:
+          COUNT: ${{ inputs.count }}
+        run: |
+          case "$COUNT" in ''|*[!0-9]*) echo "::error::The number of videos is not valid"; exit 1;; esac
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install -q playwright && playwright install --with-deps chromium >/dev/null
+          NEW=$(( COUNT - $(python maker/hadith.py ready) )); [ $NEW -gt 0 ] || NEW=0
+          echo "NEW=$NEW" >> "$GITHUB_ENV"
+          [ $NEW -eq 0 ] || bash maker/start_model.sh
+
+      - name: Choosing hadiths and writing the text
+        run: python maker/hadith.py ideas "$NEW"
+
+      - name: Recording the voices
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          bash maker/start_model.sh stop
+          python maker/voice.py "$COUNT"
+
+      - name: Rendering the videos
+        env:
+          COUNT: ${{ inputs.count }}
+        run: python hadith-render/render.py --batch "$COUNT"
+
+      - name: Saving
+        if: always()
+        run: bash maker/save.sh "New Hadith videos $(date -u +%F)" hadith/drafts hadith-render/meta hadith-voice/batch hadith-voice/out
+
+      - name: Mark the end
+        id: ended
+        if: always()
+        run: echo "ended=yes" >> "$GITHUB_OUTPUT"
+
+  # When GitHub loses the machine nothing after that moment runs, so "ended" stays empty.
+  again:
+    name: Start over
+    needs: make
+    if: ${{ failure() && needs.make.outputs.ended != 'yes' && !inputs.again }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run make-hadith.yml -R "$GITHUB_REPOSITORY" -f count="${{ inputs.count }}" -f again=true

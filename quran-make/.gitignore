@@ -1,0 +1,5 @@
+cache/
+output/
+assets/footage/*.mp4
+queue.json
+__pycache__/

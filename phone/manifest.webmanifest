@@ -1,0 +1,17 @@
+{
+ "name": "Shorts Desk",
+ "short_name": "Shorts Desk",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0d1117",
+ "theme_color": "#0d1117",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}
