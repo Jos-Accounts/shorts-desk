@@ -106,7 +106,7 @@ def failed_today(now: datetime) -> list[str]:
 def send(text: str) -> None:
     key, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT")
     if not key or not chat:
-        print("::warning::The evening message was not sent: the Telegram key is not saved on GitHub yet.")
+        print("::warning::The Telegram message was not sent: the Telegram key is not saved on GitHub yet.")
         return
     body = {"chat_id": int(chat), "text": re.sub(r"\*(.+?)\*", r"<b>\1</b>", text.replace("&", "&amp;").replace("<", "&lt;")), "parse_mode": "HTML",
             "link_preview_options": {"is_disabled": True}}
@@ -115,7 +115,7 @@ def send(text: str) -> None:
         urllib.request.urlopen(req, timeout=60).read()
         print("sent")
     except urllib.error.HTTPError as exc:   # never print the address: the key is part of it
-        raise SystemExit(f"::error::Telegram did not accept the evening message ({exc.code}).") from None
+        raise SystemExit(f"::error::Telegram did not accept the message ({exc.code}).") from None
     except urllib.error.URLError:
         raise SystemExit("::error::Telegram could not be reached.") from None
 

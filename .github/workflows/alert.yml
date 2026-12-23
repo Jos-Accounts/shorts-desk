@@ -1,0 +1,57 @@
+name: Missing post alert
+
+# A Telegram message at once when a post did not go out (phone-data/alert.py). Silent when all is well.
+# Posts: Hadith 18:00, Quran 21:00, Friday story 09:00 Riyadh. The first run of each pair starts early and waits
+# for the post time, because GitHub starts jobs late; the second is there for when GitHub drops the first.
+on:
+  schedule:
+    - cron: "11 14 * * *"
+    - cron: "41 15 * * *"
+    - cron: "11 17 * * *"
+    - cron: "41 18 * * *"
+    - cron: "11 5 * * 5"
+    - cron: "41 6 * * 5"
+  workflow_dispatch:
+    inputs:
+      show:
+        description: "Only print, send nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      PYTHONUTF8: "1"
+      SHOW: ${{ inputs.show && '--show' || '' }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+      QURAN_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
+      HADITH_KEY: ${{ secrets.BUFFER_HADITH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Wait for the post time
+        if: ${{ github.event_name == 'schedule' }}
+        run: python phone-data/alert.py wait
+      - name: Check, and once more 20 minutes later
+        run: |
+          bad=0
+          for round in 1 2; do
+            git pull -q --rebase --autostash
+            BUFFER_API_KEY="$QURAN_KEY" python phone-data/alert.py check quran $SHOW || bad=1
+            BUFFER_API_KEY="$HADITH_KEY" python phone-data/alert.py check hadith $SHOW || bad=1
+            bash maker/save.sh "Missing post alert" alerts.json
+            [ "$GITHUB_EVENT_NAME" = schedule ] && [ $round = 1 ] || break
+            sleep 1200
+          done
+          exit $bad

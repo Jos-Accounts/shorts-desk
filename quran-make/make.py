@@ -98,6 +98,11 @@ def used_verses() -> set[tuple[int, int]]:
     return out
 
 
+def refused(reason: str) -> list[dict]:
+    """What the owner refused for this reason on the phone page (refusals.json), newest last."""
+    return [r for r in read_json(ROOT / "refusals.json", []) if r["account"] == "quran" and r["reason"] == reason]
+
+
 def verses(e: dict) -> set[tuple[int, int]]:
     return {(int(e["surah"]), a) for a in range(int(e["ayah_start"]), int(e["ayah_end"] or e["ayah_start"]) + 1)}
 
@@ -141,7 +146,13 @@ def windows(surahs: list[dict], used: set) -> list[dict]:
 
 
 def new_passages(count: int, used: set) -> list[dict]:
-    options, out = windows(whole_quran(), used), []
+    surahs = whole_quran()
+    options, out, unwanted = windows(surahs, used), [], []
+    for r in refused("words")[-5:]:
+        m = re.search(r"_(\d+)-(\d+)(?:-(\d+))?\.mp4$", r["file"])
+        if m:
+            unwanted.append(" ".join(a["text"] for a in surahs[int(m[1]) - 1]["ayahs"][int(m[2]) - 1:int(m[3] or m[2])])[:400])
+    avoid = "\n\nThe owner refused these passages. Do not choose one with the same subject:\n- " + "\n- ".join(unwanted) if unwanted else ""
     while options and len(out) < count:
         batch, options = options[:7], options[7:]
         listing = "\n".join(f"{i}. {b['name']} {b['surah']}:{b['ayah_start']}-{b['ayah_end']}: {b['text']}" for i, b in enumerate(batch))
@@ -149,7 +160,7 @@ def new_passages(count: int, used: set) -> list[dict]:
             "You pick one Quran passage for a calm recitation video for a general Muslim audience. Choose the passage that touches the "
             "heart most and is fully clear on its own: a supplication, Allah's mercy or nearness, hope, patience, gratitude, trust, "
             "signs in creation, or Paradise. Do not choose legal rulings, warnings, stories that need context, or a text that starts or "
-            f"ends in the middle of a thought.\n\n{listing}\n\nGive the number of the best one, or -1 if none fits, and its theme.",
+            f"ends in the middle of a thought.{avoid}\n\n{listing}\n\nGive the number of the best one, or -1 if none fits, and its theme.",
             llm.obj(best={"type": "integer", "minimum": -1, "maximum": len(batch) - 1}, theme=llm.one_of(*THEMES)), temperature=0.2)
         if ans["best"] < 0:
             continue
@@ -316,6 +327,7 @@ def footage() -> None:
     queue, rows = read_json(QUEUE, []), library()
     known = {r["id"] for r in rows}
     recent = [c for d in read_json(DRAFTS, [])[-4:] for c in d.get("clips", [])]
+    disliked = {c for r in refused("picture") for c in r.get("clips", [])}   # only when nothing else can be downloaded
     for e in queue:
         clips = []
         new = search_clip(e, known)
@@ -324,7 +336,7 @@ def footage() -> None:
             clips.append(new["id"])
             print(f"found: {new['title']} for {ref_of(e)}", flush=True)
         order = random.sample(rows, len(rows))
-        order.sort(key=lambda r: recent.count(r["id"]))   # clips not seen lately come first
+        order.sort(key=lambda r: (r["id"] in disliked, recent.count(r["id"])))   # clips not seen lately come first
         for r in order:
             if len(clips) == 3:
                 break

@@ -385,6 +385,24 @@ def recent_scenes() -> list[str]:
     return out
 
 
+def refusals(reason: str) -> list[dict]:
+    """What the owner refused for this reason on the phone page (refusals.json), newest last."""
+    path = ROOT / "refusals.json"
+    said = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    return [r for r in said if r["account"] == "hadith" and r["reason"] == reason]
+
+
+def unwanted_texts() -> str:
+    """For the writer: the sentences around the last refused hadiths, so new ones do not sound like them."""
+    out = []
+    for r in refusals("words")[-5:]:
+        path = SCRIPTS / f"{re.sub(r'^hadith-|-[hv][0-9]+[.]mp4$', '', r['file'])}.txt"
+        if path.exists():
+            said = [re.sub(r"\[.*?\]\s*", "", x).strip() for x in path.read_text(encoding="utf-8").splitlines() if x.startswith("[")]
+            out.append("- " + " / ".join(said))
+    return "رفض صاحب الحساب نصوص هذه الفيديوهات، فاكتب بأسلوب مختلف عنها ولا تكرر عباراتها:\n" + "\n".join(out) + "\n" if out else ""
+
+
 def ideas(count: int) -> list[str]:
     seen = used_grams()
     options = [h for h in pool() if is_new(h["arabic"], seen)]
@@ -393,6 +411,9 @@ def ideas(count: int) -> list[str]:
     random.shuffle(options)
     print(f"{len(options)} short sahih hadiths not used yet", flush=True)
     have_scene = [s for s in SCENES if (ROOT / "hadith" / "videos" / f"hadith-{s}-h1.mp4").exists()]
+    disliked = {re.sub(r"^hadith-|-h1\.mp4$", "", r.get("scene", "")) for r in refusals("picture")}
+    have_scene = [s for s in have_scene if s not in disliked] or have_scene
+    avoid = unwanted_texts()
     made, scenes_used, rounds = [], recent_scenes(), 0
     while len(made) < count and len(options) >= 8 and rounds < count * 4 + 4:
         rounds += 1
@@ -412,7 +433,7 @@ def ideas(count: int) -> list[str]:
         note = ""
         for attempt in range(3):
             try:
-                t = write(h, lines, free, note)
+                t = write(h, lines, free, avoid + note)
                 for key in ("opening", "reflection", "reminder", "hook", "lesson"):
                     t[key] = dots(t[key])
                 bad = faults(h, t, len(lines))

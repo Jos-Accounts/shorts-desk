@@ -202,7 +202,7 @@ const act={
   },
   async check(what){await start(DATA,{what});asked.data=Date.now()},
   /* Approve: the next free days. Refuse: out of the list. One commit, and only if nothing else changed meanwhile. */
-  async decide(a,files,keep){
+  async decide(a,files,keep,why){
     const base=a==='quran'?'':'hadith/',json=(v,n)=>JSON.stringify(v,null,n)+'\n';
     for(let n=0;;n++){
       const s=await snapshot(),waiting=new Map((await draftsOf(a,s)).map(d=>[d.file,d])),put=[];
@@ -220,7 +220,22 @@ const act={
         }
         list.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);
         write(base+'schedule.json',json({...sched,videos:list},a==='quran'?1:2));
-      }else write(`${a}/rejected.json`,json([...await read(s,`${a}/rejected.json`,[]),...(a==='quran'?files:files.map(f=>f.slice(7,-7)))],1));
+      }else{
+        // Voice, Hadith: the text stays, only the recording goes, so the next batch reads the same hadith again.
+        const again=a==='hadith'&&why==='voice';
+        if(!again)write(`${a}/rejected.json`,json([...await read(s,`${a}/rejected.json`,[]),...(a==='quran'?files:files.map(f=>f.slice(7,-7)))],1));
+        if(why){   // refusals.json: read by quran-make/make.py and maker/hadith.py
+          const said=[...await read(s,'refusals.json',[])],seen=await read(s,'keep-ready.json');
+          for(const f of files){
+            const name=f.slice(7,-7),meta=a==='hadith'?await read(s,`hadith-render/meta/${name}.json`):null;
+            said.push({date:dayOf(),account:a,file:f,reason:why,...(a==='quran'?{clips:waiting.get(f).clips||[]}:{scene:meta?.scene||''})});
+            if(again)for(const x of ['mp3','json'])if(s.files.has(`hadith-voice/out/${name}.${x}`))put.push({path:`hadith-voice/out/${name}.${x}`,mode:'100644',type:'blob',sha:null});
+            if(seen?.[a]?.seen)delete seen[a].seen[f];   // the new recording waits its own 24 hours
+          }
+          write('refusals.json',json(said,1));
+          if(again&&seen)write('keep-ready.json',json(seen,1));
+        }
+      }
       if(a==='quran')write('quran/drafts.json',json((await read(s,'quran/drafts.json',[])).filter(d=>!files.includes(d.file)),1));
       else for(const f of files){
         put.push({path:`hadith/drafts/${f}`,mode:'100644',type:'blob',sha:null});
@@ -253,7 +268,7 @@ const SAY={published:'published',queued:'ready to post',unconfirmed:'sent, check
 const JOBS={'Daily post':'Quran: posting','Haditho_97 via Buffer (Instagram + TikTok)':'Hadith: posting','Haditho_97 daily health check':'Hadith: check that posts went out',
   'Buffer queue (Quran, read-only)':'Quran: check that posts went out','Make Quran videos':'Quran: making videos','Make Hadith videos':'Hadith: making videos',
   'Re-queue with new captions (Quran)':'Quran: update queued posts','Haditho_97 re-queue (all platforms)':'Hadith: update queued posts','Haditho_97 re-queue with new captions':'Hadith: update queued captions',
-  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version','Phone previews':'Phone app: Quran videos to watch','Keep 5 ready':'Daily check: at least 5 videos ready','Evening message':'Evening message on Telegram'};
+  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version','Phone previews':'Phone app: Quran videos to watch','Keep 5 ready':'Daily check: at least 5 videos ready','Evening message':'Evening message on Telegram','Missing post alert':'Check that posts went out','Friday story':'Friday story from Surah Al-Kahf'};
 const VIEWS=['Home','Review','Schedule','Activity'];
 let S=null,view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'Home',want={quran:3,hadith:3},all=false,busy=false,playing=null,offline='';
 const shown={};
@@ -434,6 +449,14 @@ function plan(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)load()});
 setInterval(()=>{if(!document.hidden)draw()},3e4);
 
+const WHY={quran:[['voice','Voice'],['picture','Picture','other backgrounds next time'],['words','Verses','other subjects next time']],
+  hadith:[['voice','Voice','same hadith, new recording'],['picture','Picture','other scenes next time'],['words','Text','new texts will differ']]};
+function askWhy(a,f){
+  $('#ask').innerHTML=`<div class="ask"><h2>Why refuse it?</h2><p class="soft">Tap a reason and the video leaves the list.</p><div class="whys">${
+    [...WHY[a],['','Something else']].map(([k,t,n])=>`<button class="btn" data-do="why" data-a="${a}" data-f="${esc(f)}" data-v="${k}"><b>${t}</b>${n?`<span class="soft small">${n}</span>`:''}</button>`).join('')
+  }</div><div class="acts"><button class="btn quiet" data-do="noask">Cancel</button></div></div>`;
+  $('#ask').showModal();
+}
 function ask(title,words,yes,go,bad){
   $('#ask').innerHTML=`<div class="ask"><h2>${esc(title)}</h2><p class="soft">${esc(words)}</p><div class="acts"><button class="btn quiet" data-do="noask">Cancel</button><button class="btn main ${bad?'danger':''}" data-do="yesask">${esc(yes)}</button></div></div>`;
   ask.go=go;$('#ask').showModal();
@@ -478,10 +501,10 @@ function play(a,f){
   if(!$('#player').open)$('#player').showModal();
 }
 $('#player').addEventListener('close',()=>{if($('#player').open)return;playing=null;free();$('#player').innerHTML=''});
-async function decide(a,files,yes){
+async function decide(a,files,yes,why){
   const l=S.drafts[a],i=l.findIndex(v=>v.file===files[0]),next=playing&&(l[i+1]||l[i-1]);
   $('#player').querySelectorAll('.acts button').forEach(b=>b.disabled=true);
-  const ok=await doing(()=>act.decide(a,files,yes),yes?`${files.length>1?`${files.length} videos`:'Video'} added to the schedule`:'Video refused');
+  const ok=await doing(()=>act.decide(a,files,yes,why),yes?`${files.length>1?`${files.length} videos`:'Video'} added to the schedule`:'Video refused');
   if(!playing||!S)return;
   if(!ok)play(a,files[0]);else if(next)play(a,next.file);else $('#player').close();
 }
@@ -501,7 +524,8 @@ document.addEventListener('click',e=>{
     close:()=>$('#player').close(),
     next(){const l=S.drafts[playing.a],i=l.findIndex(x=>x.file===playing.f);play(playing.a,l[(i+1)%l.length].file)},
     yes:()=>decide(a,[f],true),
-    no:()=>ask('Refuse this video?','It leaves the list and will not be suggested again.','Refuse',()=>decide(a,[f],false),true),
+    no:()=>askWhy(a,f),
+    why(){$('#ask').close();decide(a,[f],false,v)},
     yesall:()=>ask(`Approve all ${S.drafts[a].length} ${ACC[a].name} videos?`,'They will be posted publicly, one a day, on the next free days.','Approve all',()=>decide(a,S.drafts[a].map(x=>x.file),true)),
     out:()=>ask('Remove the key from this device?','The buttons stop working here until you paste a key again.','Remove',()=>signOut(''),true),
     noask:()=>$('#ask').close(),
