@@ -253,7 +253,7 @@ const SAY={published:'published',queued:'ready to post',unconfirmed:'sent, check
 const JOBS={'Daily post':'Quran: posting','Haditho_97 via Buffer (Instagram + TikTok)':'Hadith: posting','Haditho_97 daily health check':'Hadith: check that posts went out',
   'Buffer queue (Quran, read-only)':'Quran: check that posts went out','Make Quran videos':'Quran: making videos','Make Hadith videos':'Hadith: making videos',
   'Re-queue with new captions (Quran)':'Quran: update queued posts','Haditho_97 re-queue (all platforms)':'Hadith: update queued posts','Haditho_97 re-queue with new captions':'Hadith: update queued captions',
-  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version'};
+  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version','Phone previews':'Phone app: Quran videos to watch'};
 const VIEWS=['Home','Review','Schedule','Activity'];
 let S=null,view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'Home',want={quran:3,hadith:3},all=false,busy=false,playing=null,offline='';
 const shown={};
@@ -443,17 +443,20 @@ let film='';
 async function source(a,f,video){
   const fail=()=>{const p=$('#player .cant');if(p&&playing?.f===f)p.hidden=false};
   video.addEventListener('error',fail);
-  if(a==='hadith'){          // small files: handed over as a real video file, so every phone plays them
-    const path=['hadith/drafts/','hadith/videos/'].map(p=>p+f).find(p=>snap.files.has(p));
+  // handed over as a real video file, so every phone plays it. Quran: the small copy (phone-data/previews.py), because
+  // GitHub sends the full file as a download and phones refuse that inside a page.
+  const path=a==='quran'?null:['hadith/drafts/','hadith/videos/'].map(p=>p+f).find(p=>snap.files.has(p));
+  const from=a==='quran'?`${RAW}/${REPO}/previews/${encodeURIComponent(f)}`:path&&`${RAW}/${REPO}/main/${path}?v=${snap.files.get(path).sha.slice(0,8)}`;
+  {
     try{
-      if(!path)throw 0;
-      const r=await fetch(`${RAW}/${REPO}/main/${path}?v=${snap.files.get(path).sha.slice(0,8)}`);
+      if(!from)throw 0;
+      const r=await fetch(from);
       if(!r.ok)throw 0;
       const b=new Blob([await r.arrayBuffer()],{type:'video/mp4'});
       if(playing?.f!==f||!video.isConnected)return;
       film=URL.createObjectURL(b);video.src=film;
-    }catch{fail()}
-  }else video.src=release(f);
+    }catch{if(a==='quran'&&playing?.f===f)video.src=release(f);else fail()}   // no small copy yet: try the full file
+  }
   video.play?.().catch(()=>{});
 }
 const release=f=>`https://github.com/${REPO}/releases/download/videos/${encodeURIComponent(f)}`;
