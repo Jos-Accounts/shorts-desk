@@ -43,4 +43,5 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
           IDEAS_LINK: ${{ secrets.IDEAS_LINK }}
+          MORNING_NOTE: ${{ secrets.MORNING_NOTE }}
         run: python phone-data/morning.py
