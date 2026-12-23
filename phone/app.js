@@ -268,7 +268,7 @@ const SAY={published:'published',queued:'ready to post',unconfirmed:'sent, check
 const JOBS={'Daily post':'Quran: posting','Haditho_97 via Buffer (Instagram + TikTok)':'Hadith: posting','Haditho_97 daily health check':'Hadith: check that posts went out',
   'Buffer queue (Quran, read-only)':'Quran: check that posts went out','Make Quran videos':'Quran: making videos','Make Hadith videos':'Hadith: making videos',
   'Re-queue with new captions (Quran)':'Quran: update queued posts','Haditho_97 re-queue (all platforms)':'Hadith: update queued posts','Haditho_97 re-queue with new captions':'Hadith: update queued captions',
-  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version','Phone previews':'Phone app: Quran videos to watch','Keep 5 ready':'Daily check: at least 5 videos ready','Evening message':'Evening message on Telegram','Missing post alert':'Check that posts went out','Friday story':'Friday story from Surah Al-Kahf'};
+  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version','Phone previews':'Phone app: Quran videos to watch','Keep 5 ready':'Daily check: at least 5 videos ready','Evening message':'Evening message on Telegram','Missing post alert':'Check that posts went out','Friday story':'Story for the night of Friday'};
 const VIEWS=['Home','Review','Schedule','Activity'];
 let S=null,view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'Home',want={quran:3,hadith:3},all=false,busy=false,playing=null,offline='';
 const shown={};

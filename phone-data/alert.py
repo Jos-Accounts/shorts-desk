@@ -41,7 +41,7 @@ def at(day: datetime, clock: str) -> datetime:
 def post_times(now: datetime) -> list[datetime]:
     out = [at(now, read(base(a) / "config.json", {})["post_time"]) for a in NAMES]
     story = read(ROOT / "quran" / "stories.json", {})
-    if story.get("approved") and now.weekday() == 4:
+    if story.get("approved") and now.weekday() == 3:
         out.append(at(now, story["time"]))
     return sorted(out)
 
@@ -93,8 +93,8 @@ def never_sent(account: str, now: datetime) -> list[tuple[str, str]]:
     if now > at(now, read(base(account) / "config.json", {})["post_time"]) + SURE and not has(read(base(account) / "posted.json", {}).values()):
         out.append((f"{account}-{today}", f"{NAMES[account]}: ما انرسل أي فيديو اليوم"))
     story = read(ROOT / "quran" / "stories.json", {})
-    if account == "quran" and story.get("approved") and now.weekday() == 4 and now > at(now, story["time"]) + SURE and today not in story["posted"]:
-        out.append((f"story-{today}", "القرآن: ستوري الكهف ما انرسل اليوم"))
+    if account == "quran" and story.get("approved") and now.weekday() == 3 and now > at(now, story["time"]) + SURE and today not in story["posted"]:
+        out.append((f"story-{today}", "القرآن: ستوري ليلة الجمعة ما انرسل اليوم"))
     return out
 
 

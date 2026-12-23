@@ -33,7 +33,7 @@ def rec(pid, due):
 put("config.json", {"post_time": "21:00"}); put("hadith/config.json", {"post_time": "18:00"})
 put("posted.json", {"2026-12-24": {"file": "a.mp4", "instagram": rec("q1", "2026-12-24T21:00:00"), "tiktok": rec("q2", "2026-12-24T21:00:00")}})
 put("hadith/posted.json", {})
-put("quran/stories.json", {"approved": True, "time": "09:00", "videos": [], "posted": {}})
+put("quran/stories.json", {"approved": True, "time": "20:00", "pictures": [], "posted": {"2026-12-24": {"file": "s.jpg"}}})
 soon, later = now("2026-12-24T21:11:00"), now("2026-12-24T21:31:00")
 assert alert.check("quran", soon, ask("sent")) == []
 assert alert.check("quran", soon, ask("sending")) == []                                   # too early to say
@@ -43,13 +43,28 @@ assert "مو موجود" in alert.check("quran", later, ask())[0][1]
 assert len(alert.check("quran", later, ask())) == 1                                         # TikTok went out
 assert alert.check("quran", now("2026-12-24T20:00:00"), ask()) == []                       # before the post time
 assert alert.check("hadith", now("2026-12-24T18:20:00")) == [] and alert.check("hadith", now("2026-12-24T18:30:00"))[0][0] == "hadith-2026-12-24"
-assert any(k == "story-2026-12-25" for k, _ in alert.check("quran", now("2026-12-25T09:30:00"), ask("sent")))
-assert not any(k.startswith("story") for k, _ in alert.check("quran", now("2026-12-26T09:30:00"), ask("sent")))
+put("quran/stories.json", {"approved": True, "time": "20:00", "pictures": [], "posted": {}})
+assert any(k == "story-2026-12-24" for k, _ in alert.check("quran", now("2026-12-24T20:30:00"), ask("sent")))
+assert not any(k.startswith("story") for k, _ in alert.check("quran", now("2026-12-25T20:30:00"), ask("sent")))
 assert 3500 < alert.wait(now("2026-12-24T20:11:00")) <= 3600 and alert.wait(now("2026-12-24T18:41:00")) == 0
-assert alert.wait(now("2026-12-25T08:11:00")) > 0 and alert.wait(now("2026-12-24T08:11:00")) == 0
+assert 3500 < alert.wait(now("2026-12-24T19:11:00")) <= 3600 and alert.wait(now("2026-12-25T19:11:00")) == 0
 
-assert story.next_friday(now("2026-12-24T19:17:00"), "09:00") == now("2026-12-25T09:00:00")
-assert story.next_friday(now("2026-12-25T06:17:00"), "09:00") == now("2026-12-25T09:00:00")
-assert story.next_friday(now("2026-12-25T08:55:00"), "09:00") == now("2027-01-01T09:00:00")   # too late: next week
-assert story.next_friday(now("2026-12-26T10:00:00"), "09:00") == now("2027-01-01T09:00:00")
+assert story.next_story(now("2026-12-24T09:17:00"), "20:00") == now("2026-12-24T20:00:00")
+assert story.next_story(now("2026-12-24T19:55:00"), "20:00") == now("2026-12-31T20:00:00")   # too late: next week
+assert story.next_story(now("2026-12-25T10:00:00"), "20:00") == now("2026-12-31T20:00:00")
+
+# the whole hand-over, with a pretend poster
+import os, types
+sent = []
+sys.modules["post"] = types.SimpleNamespace(url_ready=lambda u, s: True, find_channels=lambda: {"instagram": {"id": "c"}}, CREATE_POST="",
+    gql=lambda q, v: (sent.append(v["input"]), {"createPost": {"__typename": "PostActionSuccess", "post": {"id": str(len(sent))}}})[1])
+os.environ["STORY_BASE_URL"] = "https://x/"
+story.STATE = T / "s.json"
+put("s.json", {"approved": False, "time": "20:00", "pictures": [{"file": "a.jpg", "size": 1}, {"file": "b.jpg", "size": 1}], "posted": {}})
+story.queue(now("2026-12-24T09:17:00")); assert not sent                                    # not approved
+put("s.json", {**story.load(), "approved": True})
+for t in ("2026-12-24T09:17:00", "2026-12-24T14:23:00", "2026-12-28T09:00:00", "2026-12-31T09:17:00", "2027-01-07T09:17:00"):
+    story.queue(now(t))
+assert [x["assets"][0]["image"]["url"][-5:] for x in sent] == ["a.jpg", "b.jpg", "a.jpg"], sent
+assert sent[0]["dueAt"] == "2026-12-24T17:00:00.000Z" and sent[0]["metadata"]["instagram"]["type"] == "story"
 print("all fine")

@@ -1,7 +1,7 @@
 name: Missing post alert
 
 # A Telegram message at once when a post did not go out (phone-data/alert.py). Silent when all is well.
-# Posts: Hadith 18:00, Quran 21:00, Friday story 09:00 Riyadh. The first run of each pair starts early and waits
+# Posts: Hadith 18:00, Quran 21:00, story Thursday 20:00 Riyadh. The first run of each pair starts early and waits
 # for the post time, because GitHub starts jobs late; the second is there for when GitHub drops the first.
 on:
   schedule:
@@ -9,8 +9,7 @@ on:
     - cron: "41 15 * * *"
     - cron: "11 17 * * *"
     - cron: "41 18 * * *"
-    - cron: "11 5 * * 5"
-    - cron: "41 6 * * 5"
+    - cron: "11 16 * * 4"
   workflow_dispatch:
     inputs:
       show:

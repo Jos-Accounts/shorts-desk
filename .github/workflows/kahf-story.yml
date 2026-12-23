@@ -1,18 +1,13 @@
 name: Friday story
 
-# Every Friday 09:00 Riyadh: a story from Surah Al-Kahf on the Quran Instagram (quran-make/story.py).
-# Handed to Buffer on Thursday evening; the later runs only do something when an earlier one was dropped or failed.
+# Every Thursday 20:00 Riyadh, the night of Friday: a picture story on the Quran Instagram (quran-make/story.py).
+# Handed to Buffer in the morning; the later runs only do something when an earlier one was dropped or failed.
 on:
   schedule:
-    - cron: "17 16 * * 4"
-    - cron: "37 19 * * 4"
-    - cron: "17 3 * * 5"
+    - cron: "17 6 * * 4"
+    - cron: "23 11 * * 4"
+    - cron: "11 15 * * 4"
   workflow_dispatch:
-    inputs:
-      render:
-        description: "Make the story videos that do not exist yet"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -24,7 +19,7 @@ concurrency:
 jobs:
   story:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 10
     env:
       PYTHONUTF8: "1"
     steps:
@@ -34,20 +29,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Make the videos
-        if: ${{ inputs.render }}
-        run: |
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          pip install -q requests pillow playwright && playwright install --with-deps chromium >/dev/null
-          mkdir -p ~/.fonts && curl -fsSL --retry 5 -o ~/.fonts/Gelasio.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/gelasio/Gelasio%5Bwght%5D.ttf"
-          fc-cache -f
-          python quran-make/story.py render
       - name: Hand the story to Buffer
-        if: ${{ !inputs.render }}
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
           STORY_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/main/quran/stories
         run: python quran-make/story.py queue
       - name: Save
         if: always()
-        run: bash maker/save.sh "Friday story" quran/stories quran/stories.json
+        run: bash maker/save.sh "Friday story" quran/stories.json
