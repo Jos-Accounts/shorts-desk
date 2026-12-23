@@ -1,0 +1,36 @@
+name: Evening message
+
+# One Telegram message to the owner every evening, about 22:00 Riyadh, from their own bot (phone-data/nightly.py).
+on:
+  schedule:
+    - cron: "53 18 * * *"   # 21:53 Riyadh: the Quran post is at 21:00, and GitHub often starts some minutes late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  message:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: What Buffer says now
+        continue-on-error: true
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
+          BUFFER_API_KEY_HADITH: ${{ secrets.BUFFER_HADITH_KEY }}
+          VIDEO_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/hadith/videos
+        run: python phone-data/update.py posts
+      - name: Send
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+        run: python phone-data/nightly.py

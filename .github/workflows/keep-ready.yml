@@ -1,0 +1,58 @@
+name: Keep 5 ready
+
+# THE OWNER'S STANDING RULE: both accounts always have at least 5 videos ready (maker/keep_ready.py explains it).
+# 22:47 Riyadh, after both posts of the day; 23:47, when yesterday's new video has waited its 24 hours; 09:17 in
+# case GitHub dropped an evening run. Also after every maker run, so the 24 hours start when the video is there.
+on:
+  schedule:
+    - cron: "47 19 * * *"
+    - cron: "47 20 * * *"
+    - cron: "17 6 * * *"
+  workflow_run:
+    workflows: ["Make Quran videos", "Make Hadith videos"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: keep-ready
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check
+        id: check
+        run: |
+          for a in quran hadith; do
+            open=$(gh run list -w "make-$a.yml" -L 10 --json status -q '[.[]|select(.status!="completed")]|length')
+            [ "$open" = 0 ] || BUSY="$BUSY $a"
+          done
+          export BUSY
+          python maker/keep_ready.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save
+        run: |
+          git add -A keep-ready.json schedule.json quran hadith
+          git diff --cached --quiet && exit 0
+          git config user.name "quran-shorts poster"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Keep 5 ready: daily check"
+          # when the owner decided on the same video at this moment, their decision stays and the next check looks again
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; git rebase --abort 2>/dev/null; sleep 5; done
+          echo "::error::The daily check could not be saved. The next check tries again."; exit 1
+      - name: Start the new videos
+        env:
+          MAKE: ${{ steps.check.outputs.make }}
+        run: for m in $MAKE; do gh workflow run "make-${m%%:*}.yml" -f count="${m##*:}"; done

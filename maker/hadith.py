@@ -251,6 +251,8 @@ def faults(h: dict, t: dict, n_lines: int) -> list[str]:
             bad.append(f"{key} has characters that do not belong")
         if re.search(r"قال (?:رسول|النبي|الله|تعالى)|رواه|حديث", plain(text)):
             bad.append(f"{key} quotes something")
+        if "عشق" in plain(text):   # not a word for Allah or the Prophet; videos can be approved without the owner now
+            bad.append(f"{key} uses the word عشق")
         if key in ("opening", "reflection", "reminder"):
             letters = len(re.findall(r"[\u0621-\u064a]", text))
             if len(re.findall(r"[\u064b-\u0652]", text)) < letters * 0.45:
