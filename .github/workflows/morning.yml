@@ -1,0 +1,46 @@
+name: Morning message
+
+# One Telegram message to the owner at 09:30 Riyadh (phone-data/morning.py). The first run starts early and waits,
+# because GitHub starts jobs late; the second only sends when the first did not.
+on:
+  schedule:
+    - cron: "37 5 * * *"
+    - cron: "49 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: morning
+  cancel-in-progress: false
+
+jobs:
+  message:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Sent already today?
+        id: sent
+        if: ${{ github.event_name == 'schedule' }}
+        run: |
+          n=$(gh run list -w morning.yml -e schedule -s success -L 5 --json createdAt -q "[.[]|select(.createdAt>\"$(date -u +%F)\")]|length")
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+      - name: Wait for 09:30
+        if: ${{ github.event_name == 'schedule' && steps.sent.outputs.n == '0' }}
+        run: python phone-data/morning.py wait
+      - name: Send
+        if: ${{ github.event_name != 'schedule' || steps.sent.outputs.n == '0' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+          IDEAS_LINK: ${{ secrets.IDEAS_LINK }}
+        run: python phone-data/morning.py
