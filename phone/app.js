@@ -303,7 +303,7 @@ function live(){
   if(!on.length)return '<div class="live"><i></i><b>Ready</b><span class="soft">Nothing is being made now</span></div>';
   return on.map(a=>{
     const m=S.making[a],i=m.steps.findIndex(s=>s.state==='in_progress');
-    return `<div class="live on ${a}" role="status"><i></i><b>Working: ${m.count?many(m.count,`${ACC[a].name} video`):`${ACC[a].name}, starting`}</b><span>${i>=0?`Step ${i+1} of ${m.steps.length}: ${esc(m.steps[i].name)}`:'Waiting for GitHub'}${m.at?`, ${span((Date.now()-new Date(m.at))/MIN)} so far`:''}</span><span class="wait">No need to press again</span></div>`;
+    return `<div class="live on ${a}" role="status"><i></i><b>Working: ${m.count?many(m.count,`${ACC[a].name} video`):`${ACC[a].name}, starting`}</b><span>${i>=0?`Step ${i+1} of ${m.steps.length}: ${esc(m.steps[i].name)}`:'Waiting for GitHub'}${m.at?`, ${span((Date.now()-new Date(m.at))/MIN)} so far`:''}</span></div>`;
   }).join('');
 }
 function maker(a){
