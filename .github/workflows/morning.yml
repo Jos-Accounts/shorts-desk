@@ -1,11 +1,11 @@
 name: Morning message
 
-# One Telegram message to the owner at 09:30 Riyadh (phone-data/morning.py). The first run starts early and waits,
+# One Telegram message to the owner at 09:00 Riyadh (phone-data/morning.py). The first run starts early and waits,
 # because GitHub starts jobs late; the second only sends when the first did not.
 on:
   schedule:
-    - cron: "37 5 * * *"
-    - cron: "49 6 * * *"
+    - cron: "7 5 * * *"
+    - cron: "19 6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
         run: |
           n=$(gh run list -w morning.yml -e schedule -s success -L 5 --json createdAt -q "[.[]|select(.createdAt>\"$(date -u +%F)\")]|length")
           echo "n=$n" >> "$GITHUB_OUTPUT"
-      - name: Wait for 09:30
+      - name: Wait for 09:00
         if: ${{ github.event_name == 'schedule' && steps.sent.outputs.n == '0' }}
         run: python phone-data/morning.py wait
       - name: Send

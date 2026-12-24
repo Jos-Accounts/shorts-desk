@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The owner's morning message on Telegram, 09:30 Riyadh: a link to the ideas of the day.
+"""The owner's morning message on Telegram, 09:00 Riyadh: a link to the ideas of the day.
 
-  python phone-data/morning.py wait    sleep until 09:30 when it is less than 75 minutes away
+  python phone-data/morning.py wait    sleep until 09:00 when it is less than 75 minutes away
   python phone-data/morning.py         send it (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT, IDEAS_LINK, and MORNING_NOTE if there is news)
 """
 import os
@@ -13,7 +13,7 @@ from nightly import DAYS, TZ, day_name, send
 
 
 def seconds_left(now: datetime) -> float:
-    left = (now.replace(hour=9, minute=30, second=0, microsecond=0) - now).total_seconds()
+    left = (now.replace(hour=9, minute=0, second=0, microsecond=0) - now).total_seconds()
     return left if 0 < left < 75 * 60 else 0
 
 
