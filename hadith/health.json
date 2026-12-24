@@ -1,23 +1,23 @@
 {
-  "checked_at": "2026-12-23T19:23+03:00",
+  "checked_at": "2026-12-24T19:21+03:00",
   "ok": true,
   "problems": [],
   "fixed": [],
   "info": [
-    "Posted: hadith-rawatib-h1.mp4 (Tue 22 Dec 18:00) at Tue 22 Dec 18:13 https://www.instagram.com/reel/DhQV8pMzl8c/",
     "Posted: hadith-bilal-h1.mp4 (Wed 23 Dec 18:00) at Wed 23 Dec 18:08 https://www.instagram.com/reel/DhS6Sm4NOzY/",
-    "Posted TikTok: hadith-rawatib-h1.mp4 (Tue 22 Dec 18:00) at Tue 22 Dec 18:07 https://tiktok.com/@haditho_97/video/7722144987579829522",
-    "Posted TikTok: hadith-bilal-h1.mp4 (Wed 23 Dec 18:00) at Wed 23 Dec 18:05 https://tiktok.com/@haditho_97/video/7722515438470515975",
+    "Posted: hadith-tasbih-h1.mp4 (Thu 24 Dec 18:00) at Thu 24 Dec 18:11 https://www.instagram.com/reel/DhVfSSVuvAz/",
+    "Posted TikTok: hadith-bilal-h1.mp4 (Wed 23 Dec 18:00) at Wed 23 Dec 18:05 https://www.tiktok.com/@haditho_97/video/7722515438470515975?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+    "Posted TikTok: hadith-tasbih-h1.mp4 (Thu 24 Dec 18:00) at Thu 24 Dec 18:06 https://tiktok.com/@haditho_97/video/7722886804604521749",
     "hadith-buffer.yml: 2 successful run(s) in the last 26 hours, 0 failed."
   ],
   "videos_left": 9,
-  "last_date": "2027-01-01",
+  "last_date": "2027-01-02",
   "queued": [
-    "2026-12-24 18:00",
     "2026-12-25 18:00",
     "2026-12-26 18:00",
     "2026-12-27 18:00",
-    "2026-12-28 18:00"
+    "2026-12-28 18:00",
+    "2026-12-29 18:00"
   ],
   "queued_extras": []
 }
