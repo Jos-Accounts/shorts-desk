@@ -37,6 +37,7 @@ import requests  # noqa: E402
 import common  # noqa: E402
 import llm  # noqa: E402
 import quran_com  # noqa: E402
+import verify  # noqa: E402
 from common import FPS, MAX_DURATION, READY, duration_of  # noqa: E402,F401
 
 QUEUE = HERE / "queue.json"
@@ -366,6 +367,8 @@ def render() -> None:
             import cinematic
             cinematic.make(e, out, today)
             problems = check.check_video(out)
+            text, _ = verify.quran_text(f"{out.name}.mp4", (out / "caption.txt").read_text(encoding="utf-8"))
+            problems += text + verify.faults(out / "video.mp4")
         except (Exception, SystemExit) as exc:  # noqa: BLE001 - one bad passage must not stop the others
             problems = [str(exc)[-300:]]
         if problems:

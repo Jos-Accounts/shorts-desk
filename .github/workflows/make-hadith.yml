@@ -69,7 +69,7 @@ jobs:
 
       - name: Saving
         if: always()
-        run: bash maker/save.sh "New Hadith videos $(date -u +%F)" hadith/drafts hadith-render/meta hadith-voice/batch hadith-voice/out
+        run: bash maker/save.sh "New Hadith videos $(date -u +%F)" hadith/drafts hadith/on-hold.json hadith-render/meta hadith-voice/batch hadith-voice/out
 
       - name: Mark the end
         id: ended

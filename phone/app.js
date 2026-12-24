@@ -170,11 +170,11 @@ function unfixed(runs){
 }
 async function getState(){
   const s=await snapshot();
-  const [posts,stats,all,...rest]=await Promise.all([read(s,'phone-data/posts.json',null),read(s,'phone-data/stats.json',{at:null,days:{}}),gh('/actions/runs?per_page=80'),
+  const [posts,stats,checks,all,...rest]=await Promise.all([read(s,'phone-data/posts.json',null),read(s,'phone-data/stats.json',{at:null,days:{}}),read(s,'phone-data/checks.json',{}),gh('/actions/runs?per_page=80'),
     makingOf('quran'),makingOf('hadith'),draftsOf('quran',s),draftsOf('hadith',s)]);
   const [quran,hadith]=await Promise.all([accountState('quran',s,posts),accountState('hadith',s,posts)]);
   const runs=all.workflow_runs.map(runOf),checking=runs.some(r=>r.workflowName===DATA_NAME&&r.status!=='completed')||Date.now()-(asked.data||0)<2e4;
-  const out={accounts:{quran,hadith},stats:stats.days,stats_at:stats.at,checked_at:posts?.at||null,runs:runs.slice(0,60),failed:unfixed(runs),
+  const out={checks,accounts:{quran,hadith},stats:stats.days,stats_at:stats.at,checked_at:posts?.at||null,runs:runs.slice(0,60),failed:unfixed(runs),
     making:{quran:rest[0],hadith:rest[1]},drafts:{quran:rest[2],hadith:rest[3]},most:MOST,checking};
   // One automatic check once a post is 30 minutes past its time.
   for(const x of [quran.today,hadith.today]){
@@ -484,6 +484,15 @@ async function source(a,f,video){
 }
 const release=f=>`https://github.com/${REPO}/releases/download/videos/${encodeURIComponent(f)}`;
 function free(){if(film){URL.revokeObjectURL(film);film=''}}
+/* phone-data/checks.json, written by maker/verify.py */
+function checkNote(a,f){
+  const c=S.checks?.[f];
+  if(!c)return `<p class="small soft">Automatic check: not done yet</p>`;
+  const link=c.source?.startsWith('https://')?` <a href="${esc(c.source)}" target="_blank" rel="noopener">See the source</a>`:'';
+  const text=!c.text?'Text: could not be compared yet':c.text.length?`<b class="why">Text: ${esc(c.text.join('; '))}</b>`:'✓ Text matches the source';
+  const film=!c.video?'Picture and sound: not checked yet':c.video.length?`<b class="why">${esc(c.video.join('; '))}</b>`:'✓ Picture and sound are fine';
+  return `<p class="small" dir="auto">${text}.${link}<br>${film}</p>`;
+}
 function play(a,f){
   const drafts=S.drafts[a],draft=drafts.find(v=>v.file===f),v=draft||[S.accounts[a].today,...S.accounts[a].upcoming].find(x=>x?.file===f);
   if(!v)return;
@@ -496,6 +505,7 @@ function play(a,f){
     <h2 dir="auto">${esc(v.title)}</h2>
     ${draft?`<div class="acts"><button class="btn main" data-do="yes" data-a="${a}" data-f="${esc(f)}">Approve</button><button class="btn quiet bad" data-do="no" data-a="${a}" data-f="${esc(f)}">Refuse</button>
       ${drafts.length>1?`<button class="btn quiet" data-do="next">Next</button>`:''}</div>`:''}
+    ${checkNote(a,f)}
     <div class="cap" tabindex="0">${esc(v.caption||'')}</div></div></div>`;
   source(a,f,$('#player video'));
   if(!$('#player').open)$('#player').showModal();

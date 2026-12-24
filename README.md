@@ -17,6 +17,8 @@ test: `python maker/test_keep_ready.py`):
 - More than 5 ready: a video always waits for the owner.
 
 `nightly.yml` sends the owner a Telegram message at about 22:00 Riyadh: what went out today, how many are left, what needs a decision.
+`maker/verify.py` compares every verse with Quran.com and every hadith with two book copies, and looks for black, frozen, silent or damaged videos. The makers use it before a video is handed over; `phone-data/checks.json` holds the result for the app. `python maker/test_verify.py` tests it.
+
 `morning.yml` sends one at 09:00 Riyadh with the link in the secret `IDEAS_LINK` (`phone-data/morning.py`).
 `alert.yml` sends one at once when a post did not go out (`phone-data/alert.py`, test: `phone-data/test_alert.py`).
 `kahf-story.yml` posts a picture story on the Quran Instagram every Thursday at 20:00, the night of Friday: Surah Al-Kahf and the Friday prayer. Four pictures in `quran/stories` take turns (`quran-make/story.py`). Nothing goes out while `quran/stories.json` says `"approved": false`.

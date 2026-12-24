@@ -26,7 +26,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       PYTHONUTF8: "1"
       BUFFER_API_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
@@ -47,6 +47,9 @@ jobs:
           if [ "$ASKED" = all ]; then timeout 90 pip install -q playwright; fi   # uses the Chrome that is already on the machine
       - name: Update
         run: python phone-data/update.py "$ASKED"
+      - name: Check text, picture and sound
+        if: always()
+        run: python maker/verify.py all
       - name: Save
         if: always()
-        run: bash maker/save.sh "Phone app data $(date -u +%F)" phone-data/thumbs phone-data/posts.json phone-data/stats.json
+        run: bash maker/save.sh "Phone app data $(date -u +%F)" phone-data/thumbs phone-data/posts.json phone-data/stats.json phone-data/checks.json

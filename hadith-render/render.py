@@ -171,6 +171,35 @@ def waiting() -> list[str]:
     return [n for n in hadith.unfinished() if (ROOT / "hadith-voice" / "out" / f"{n}.mp3").exists()]
 
 
+def checked(name: str) -> bool:
+    """The text first, then the finished video. A faulty video is made once more; what stays wrong is not handed over."""
+    sys.path.insert(0, str(ROOT / "maker"))
+    import verify
+    meta = json.loads((HERE / "meta" / f"{name}.json").read_text(encoding="utf-8"))
+    bad, _ = verify.hadith_text(meta["caption"], verify.spoken_lines(name))
+    if bad:
+        print(f"::warning::{name} was not made: {'; '.join(bad)}", flush=True)
+        set_aside(name)
+        return False
+    out = ROOT / "hadith" / "drafts" / f"hadith-{name}-h1.mp4"
+    for _ in range(2):
+        render(name)
+        bad = verify.faults(out)
+        if not bad:
+            return True
+        print(f"::warning::{name}: {'; '.join(bad)}", flush=True)
+        out.unlink()
+    set_aside(name)
+    return False
+
+
+def set_aside(name: str) -> None:
+    """Otherwise the next run would count it as ready and try the same one again."""
+    path = ROOT / "hadith" / "on-hold.json"
+    held = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    path.write_text(json.dumps(sorted({*held, name}), ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("name", nargs="?")
@@ -178,10 +207,14 @@ def main() -> int:
     ap.add_argument("--batch", type=int)
     a = ap.parse_args()
     if a.batch:
-        names = waiting()[:a.batch]
-        for name in names:
-            render(name)
-        print(f"rendered {len(names)}")
+        done = 0
+        for name in waiting():
+            if done == a.batch:
+                break
+            done += checked(name)
+        print(f"rendered {done}")
+        if not done and a.batch:
+            sys.exit("::error::No Hadith video passed the checks")
     elif a.name:
         render(a.name, a.out)
     else:

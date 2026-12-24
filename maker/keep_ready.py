@@ -92,9 +92,12 @@ def check(root: Path, now: datetime, busy: set[str]) -> tuple[list[str], dict[st
         if set(seen) - set(before):
             mine["arrived"] = today      # today's new video is there
         have = ready(root, account, now)
+        notes = read(root / "phone-data" / "checks.json", {})   # verify.py: what it found wrong waits for the owner
         for f in sorted(drafts, key=lambda f: seen[f]):
             if have > KEEP or now - datetime.fromisoformat(seen[f]) < WAIT:
                 break
+            if notes.get(f, {}).get("text") or notes.get(f, {}).get("video"):
+                continue
             day = approve(root, account, drafts[f], now)
             seen.pop(f)
             have += 1
