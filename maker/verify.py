@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECKS = ROOT / "phone-data" / "checks.json"
-RULES = 1   # raise it when the video rules change: everything is looked at again
+RULES = 2   # raise it when the video rules change: everything is looked at again
 BOOKS = {"البخاري": "bukhari", "مسلم": "muslim"}
 QURAN = "https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number={}"
 HADITH = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-{}.min.json"
@@ -146,8 +146,9 @@ def faults(video: Path, tail: float = 6.0) -> list[str]:
     if r.returncode or re.search(r"partial file|Invalid data found|corrupt", r.stderr):
         return ["the file is damaged"]
     log = r.stderr
-    if re.search(r"black_start", log):
-        bad.append(f"black picture at {float(re.search(r'black_start:([\d.]+)', log)[1]):.0f}s")
+    dark = [float(x) for x in re.findall(r"black_start:([\d.]+)", log)]
+    if dark and dark[0] < total - 4:   # the last seconds may fade out
+        bad.append(f"black picture at {dark[0]:.0f}s")
     frozen = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", log)]
     if frozen and frozen[0] < total - tail:
         bad.append(f"the picture stands still at {frozen[0]:.0f}s")
