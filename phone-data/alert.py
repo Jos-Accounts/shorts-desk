@@ -59,6 +59,7 @@ def due_posts(account: str, now: datetime) -> list[dict]:
     records = [("فيديو", r) for r in read(base(account) / "posted.json", {}).values()]
     if account == "quran":
         records += [("ستوري", r) for r in read(ROOT / "quran" / "stories.json", {}).get("posted", {}).values()]
+        records += [("ستوري", r) for r in read(ROOT / "quran" / "occasions.json", {}).get("posted", {}).values()]
     out = []
     for kind, rec in records:
         for p in PLATFORMS:
@@ -95,6 +96,14 @@ def never_sent(account: str, now: datetime) -> list[tuple[str, str]]:
     story = read(ROOT / "quran" / "stories.json", {})
     if account == "quran" and story.get("approved") and now.weekday() == 3 and now > at(now, story["time"]) + SURE and today not in story["posted"]:
         out.append((f"story-{today}", "القرآن: ستوري ليلة الجمعة ما انرسل اليوم"))
+    if account == "quran" and (ROOT / "quran" / "occasions.json").exists():
+        sys.path.insert(0, str(ROOT / "quran-make"))
+        import occasions
+        state = read(ROOT / "quran" / "occasions.json", {})
+        for p in occasions.plan(state) if state["approved"] else []:
+            if p["due"].date() == now.date() and now > p["due"] + SURE and p["key"] not in state["posted"]:
+                why = "" if p["ready"] else " لأن بداية الشهر ما تأكدت، اضغط الجواب في رسالة الشهر"
+                out.append((p["key"], f"القرآن: صورة المناسبة «{p['text']}» ما انرسلت اليوم{why}"))
     return out
 
 

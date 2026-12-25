@@ -1,0 +1,41 @@
+name: Occasion stories
+
+# Picture stories for the religious occasions (quran-make/occasions.py). Runs every two hours, because an answer about
+# the start of a month (the evening before Eid) has to be read the same night. Mostly there is nothing to do.
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: occasions
+  cancel-in-progress: false
+
+jobs:
+  story:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+      BUFFER_API_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+      STORY_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/main/quran/occasions
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check pictures, Buffer and Telegram
+        if: github.event_name == 'workflow_dispatch'
+        run: python quran-make/occasions.py check
+      - name: Ask, read answers, hand over
+        run: python quran-make/occasions.py run
+      - name: Save
+        if: always()
+        run: bash maker/save.sh "Occasion stories" quran/occasions.json

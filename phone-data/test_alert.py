@@ -46,6 +46,14 @@ assert alert.check("hadith", now("2026-12-24T18:20:00")) == [] and alert.check("
 put("quran/stories.json", {"approved": True, "time": "20:00", "pictures": [], "posted": {}})
 assert any(k == "story-2026-12-24" for k, _ in alert.check("quran", now("2026-12-24T20:30:00"), ask("sent")))
 assert not any(k.startswith("story") for k, _ in alert.check("quran", now("2026-12-25T20:30:00"), ask("sent")))
+occ = {"approved": True, "time": "20:00", "months": {"1448-08": "2027-01-09"}, "confirmed": {}, "posted": {},
+       "pictures": [{"file": "a.jpg", "hijri": "08-01", "text": "شعبان"}]}
+put("quran/occasions.json", occ)
+assert not any("شعبان" in w for _, w in alert.check("quran", now("2027-01-09T20:10:00"), ask("sent")))
+assert any("شعبان" in w for _, w in alert.check("quran", now("2027-01-09T21:11:00"), ask("sent")))       # not handed over
+put("quran/occasions.json", {**occ, "posted": {"1448-08/a": {"file": "a.jpg", "instagram": rec("q3", "2027-01-09T20:00:00")}}})
+assert ["q3"] == [k for k, _ in alert.check("quran", now("2027-01-09T20:40:00"), ask("sent"))]            # handed over, lost in Buffer
+(T / "quran/occasions.json").unlink()
 assert 3500 < alert.wait(now("2026-12-24T20:11:00")) <= 3600 and alert.wait(now("2026-12-24T18:41:00")) == 0
 assert 3500 < alert.wait(now("2026-12-24T19:11:00")) <= 3600 and alert.wait(now("2026-12-25T19:11:00")) == 0
 
