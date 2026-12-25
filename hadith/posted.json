@@ -497,6 +497,16 @@
     }
   },
   "2026-12-30": {
-    "file": "hadith-tahlil-h1.mp4"
+    "file": "hadith-tahlil-h1.mp4",
+    "instagram": {
+      "buffer_post_id": "6b2e716f73b72b98a4afe498",
+      "due": "2026-12-30T18:00:00+03:00",
+      "queued_at": "2026-12-25T13:36:47.308470+00:00"
+    },
+    "tiktok": {
+      "buffer_post_id": "6b2e716e3b7750b7ea8ff99a",
+      "due": "2026-12-30T18:00:00+03:00",
+      "queued_at": "2026-12-25T13:36:46.907349+00:00"
+    }
   }
 }
