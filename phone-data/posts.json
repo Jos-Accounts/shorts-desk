@@ -1,12 +1,12 @@
 {
  "links": {
   "instagram": {
-   "hadith-bilal-h1.mp4": "https://www.instagram.com/reel/DhS6Sm4NOzY/",
-   "hadith-tasbih-h1.mp4": "https://www.instagram.com/reel/DhVfSSVuvAz/"
+   "hadith-tasbih-h1.mp4": "https://www.instagram.com/reel/DhVfSSVuvAz/",
+   "hadith-istighfar-h1.mp4": "https://www.instagram.com/reel/DhYD8pRhm6c/"
   },
   "tiktok": {
-   "hadith-bilal-h1.mp4": "https://www.tiktok.com/@haditho_97/video/7722515438470515975?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
-   "hadith-tasbih-h1.mp4": "https://tiktok.com/@haditho_97/video/7722886804604521749"
+   "hadith-tasbih-h1.mp4": "https://tiktok.com/@haditho_97/video/7722886804604521749",
+   "hadith-istighfar-h1.mp4": "https://tiktok.com/@haditho_97/video/7723257879293168948"
   }
  },
  "queued": {
@@ -15,15 +15,17 @@
    "2026-12-26T18:00:00.000Z",
    "2026-12-27T18:00:00.000Z",
    "2026-12-28T18:00:00.000Z",
-   "2026-12-29T18:00:00.000Z"
+   "2026-12-29T18:00:00.000Z",
+   "2026-12-30T18:00:00.000Z"
   ],
   "tiktok": [
    "2026-12-25T18:00:00.000Z",
    "2026-12-26T18:00:00.000Z",
    "2026-12-27T18:00:00.000Z",
    "2026-12-28T18:00:00.000Z",
-   "2026-12-29T18:00:00.000Z"
+   "2026-12-29T18:00:00.000Z",
+   "2026-12-30T18:00:00.000Z"
   ]
  },
- "at": "2026-12-24T22:28:37+03:00"
+ "at": "2026-12-25T19:21:27+03:00"
 }
