@@ -170,11 +170,11 @@ function unfixed(runs){
 }
 async function getState(){
   const s=await snapshot();
-  const [posts,stats,checks,all,...rest]=await Promise.all([read(s,'phone-data/posts.json',null),read(s,'phone-data/stats.json',{at:null,days:{}}),read(s,'phone-data/checks.json',{}),gh('/actions/runs?per_page=80'),
+  const [occasions,posts,stats,checks,all,...rest]=await Promise.all([read(s,'quran/occasions.json',{}),read(s,'phone-data/posts.json',null),read(s,'phone-data/stats.json',{at:null,days:{}}),read(s,'phone-data/checks.json',{}),gh('/actions/runs?per_page=80'),
     makingOf('quran'),makingOf('hadith'),draftsOf('quran',s),draftsOf('hadith',s)]);
   const [quran,hadith]=await Promise.all([accountState('quran',s,posts),accountState('hadith',s,posts)]);
   const runs=all.workflow_runs.map(runOf),checking=runs.some(r=>r.workflowName===DATA_NAME&&r.status!=='completed')||Date.now()-(asked.data||0)<2e4;
-  const out={checks,accounts:{quran,hadith},stats:stats.days,stats_at:stats.at,checked_at:posts?.at||null,runs:runs.slice(0,60),failed:unfixed(runs),
+  const out={months:Object.entries(occasions.asked||{}).filter(([m])=>!occasions.confirmed[m]&&!(asked.month?.[0]===m&&Date.now()-asked.month[1]<3*MIN)).map(([m,x])=>({m,days:x.days})),checks,accounts:{quran,hadith},stats:stats.days,stats_at:stats.at,checked_at:posts?.at||null,runs:runs.slice(0,60),failed:unfixed(runs),
     making:{quran:rest[0],hadith:rest[1]},drafts:{quran:rest[2],hadith:rest[3]},most:MOST,checking};
   // One automatic check once a post is 30 minutes past its time.
   for(const x of [quran.today,hadith.today]){
@@ -195,6 +195,7 @@ const act={
     if(['starting','running'].includes((await makingOf(a)).state))throw new Oops('Videos are already being made for this account');
     await start(MAKERS[a],{count:String(n)});asked[a]=Date.now();keepAsked();
   },
+  async month(m,d){await start('occasions.yml',{answer:`${m}|${d}`});asked.month=[m,Date.now()]},
   async stop(a){
     const m=await makingOf(a);
     if(m.state!=='running')throw new Oops('Nothing is being made right now');
@@ -268,7 +269,8 @@ const SAY={published:'published',queued:'ready to post',unconfirmed:'sent, check
 const JOBS={'Daily post':'Quran: posting','Haditho_97 via Buffer (Instagram + TikTok)':'Hadith: posting','Haditho_97 daily health check':'Hadith: check that posts went out',
   'Buffer queue (Quran, read-only)':'Quran: check that posts went out','Make Quran videos':'Quran: making videos','Make Hadith videos':'Hadith: making videos',
   'Re-queue with new captions (Quran)':'Quran: update queued posts','Haditho_97 re-queue (all platforms)':'Hadith: update queued posts','Haditho_97 re-queue with new captions':'Hadith: update queued captions',
-  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version','Phone previews':'Phone app: Quran videos to watch','Keep 5 ready':'Daily check: at least 5 videos ready','Evening message':'Evening message on Telegram','Missing post alert':'Check that posts went out','Morning message':'Morning message on Telegram','Friday story':'Story for the night of Friday'};
+  [DATA_NAME]:'Pictures, followers and post check','Publish phone app':'Phone app: new version','Phone previews':'Phone app: Quran videos to watch','Keep 5 ready':'Daily check: at least 5 videos ready','Evening message':'Evening message on Telegram','Missing post alert':'Check that posts went out','Morning message':'Morning message on Telegram','Friday story':'Story for the night of Friday','Occasion stories':'Stories for religious occasions'};
+const MONTHS={'09':'Ramadan','10':'Shawwal (Eid al-Fitr)','12':'Dhu al-Hijjah','01':'Muharram'};
 const VIEWS=['Home','Review','Schedule','Activity'];
 let S=null,view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'Home',want={quran:3,hadith:3},all=false,busy=false,playing=null,offline='';
 const shown={};
@@ -423,7 +425,7 @@ function draw(){
   mount('#live',live());
   const bad=[...KEYS.flatMap(a=>S.accounts[a].problems.map(p=>`${ACC[a].name}: ${p}`)),
     ...S.failed.filter(r=>!/^Make /.test(r.workflowName)).map(r=>`${JOBS[r.workflowName]||r.workflowName} failed on GitHub (${stamp(r.createdAt)}).`)];
-  mount('#notes',bad.length?`<div class="note">${bad.map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:'');
+  mount('#notes',S.months.map(({m,days})=>`<section class="panel key"><div class="head"><div><h2>When does ${MONTHS[m.slice(-2)]} start?</h2><p class="soft small">Press the day of the official announcement. The occasion pictures follow it.</p></div></div><div class="whys pad">${days.map(d=>`<button class="btn" data-do="month" data-a="${m}" data-v="${d}" ${busy?'disabled':''}>${day(d)}</button>`).join('')}</div></section>`).join('')+(bad.length?`<div class="note">${bad.map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''));
   const html=views[view]();
   if(shown['#view']!==html){
     const el=document.activeElement,at=el?.closest('#view')&&el.dataset.do?{...el.dataset}:null;
@@ -526,6 +528,7 @@ document.addEventListener('click',e=>{
     go(){view=v;history.replaceState(null,'','#'+v);scrollTo(0,0);draw()},
     refresh:()=>doing(()=>{},'Up to date'),
     check:()=>doing(()=>act.check('all'),'Checking posts and followers'),
+    month:()=>doing(()=>act.month(a,v),'Saved. Telegram confirms in a minute'),
     all(){all=!all;draw()},
     less(){want[a]--;draw()},more(){want[a]++;draw()},
     make:()=>doing(()=>act.make(a,want[a]),'Started on GitHub'),

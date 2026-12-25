@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Picture stories on the Quran Instagram for the religious occasions of the year.
 
-  python quran-make/occasions.py run      ask the owner about month starts, read the answers, hand due pictures to Buffer
+  python quran-make/occasions.py run      ask the owner about month starts, take the answer (ANSWER), hand due pictures to Buffer
   python quran-make/occasions.py check    are all pictures, Buffer and Telegram reachable? sends nothing
   python quran-make/occasions.py plan     the coming pictures with their dates
 
 quran/occasions.json holds the pictures, what went out, and the month starts by the Umm al-Qura calendar.
 The real start depends on the moon sighting. For Ramadan, Shawwal, Dhu al-Hijjah and Muharram the owner gets a Telegram
-message with buttons; the answer moves the dates. Pictures marked "sure" are never posted before that answer, the
+message and presses the right day in the phone app (Telegram's own buttons cannot be used: Moochie on the PC reads the
+same bot and would take the presses away). The answer moves the dates. Pictures marked "sure" are never posted before that answer, the
 others are still right when the month starts a day earlier or later.
 """
 from __future__ import annotations
@@ -78,20 +79,16 @@ def day_name(d: date) -> str:
     return f"{DAYS[d.weekday()]} {d.day}/{d.month}"
 
 
-def read_answers(state: dict) -> None:
-    """The last button pressed for each month. Telegram keeps presses for 24 hours; nothing is taken off its list."""
-    last = {}
-    for u in telegram("getUpdates", timeout=0, allowed_updates=["message", "callback_query"]):
-        q = u.get("callback_query") or {}
-        parts = (q.get("data") or "").split("|")
-        if len(parts) == 3 and parts[0] == "occasion" and str(q["from"]["id"]) == str(os.environ["TELEGRAM_CHAT"]).strip():
-            last[parts[1]] = parts[2]
-    for month, day in last.items():
-        if month in state["months"] and state["confirmed"].get(month) != day:
-            state["confirmed"][month] = day
-            save(state)
-            telegram("sendMessage", chat_id=int(os.environ["TELEGRAM_CHAT"]),
-                     text=f"تمام ✅ أول {NAMES[month[-2:]]}: {day_name(date.fromisoformat(day))}. صور المناسبات تنزل على هذا التاريخ.")
+def answer(state: dict, words: str) -> None:
+    """The button the owner pressed in the phone app, "1448-10|2027-03-09". The app starts this job with it."""
+    month, _, day = words.strip().partition("|")
+    if day not in state["asked"].get(month, {}).get("days", []):
+        raise SystemExit("::error::This is not an answer to an open question about a month")
+    state["confirmed"][month] = day
+    save(state)
+    print(f"{month} starts on {day}")
+    telegram("sendMessage", chat_id=int(os.environ["TELEGRAM_CHAT"]),
+             text=f"تمام ✅ أول {NAMES[month[-2:]]}: {day_name(date.fromisoformat(day))}. صور المناسبات تنزل على هذا التاريخ.")
 
 
 def ask(state: dict, now: datetime) -> None:
@@ -99,14 +96,13 @@ def ask(state: dict, now: datetime) -> None:
         if month[-2:] not in NAMES or month in state["confirmed"]:
             continue
         when, days = question(state, month)
-        asked = state["asked"].get(month)
+        asked = state["asked"].get(month, {}).get("at")
         if not when <= now < when + 9 * DAY or asked and now - datetime.fromisoformat(asked) < timedelta(hours=22):
             continue
         name = NAMES[month[-2:]]
+        state["asked"][month] = {"at": now.isoformat(timespec="minutes"), "days": [str(d) for d in days]}   # the app shows these as buttons
         telegram("sendMessage", chat_id=int(os.environ["TELEGRAM_CHAT"]),
-                 text=f"🌙 متى أول {name} حسب الإعلان الرسمي؟\nاضغط اليوم بعد الإعلان. الصور اللي تعتمد على التاريخ ما تنزل قبل جوابك.",
-                 reply_markup={"inline_keyboard": [[{"text": day_name(d), "callback_data": f"occasion|{month}|{d}"}] for d in days]})
-        state["asked"][month] = now.isoformat(timespec="minutes")
+                 text=f"🌙 متى أول {name} حسب الإعلان الرسمي؟\nبعد الإعلان افتح صفحة Shorts Desk من جوالك واضغط اليوم الصحيح. الصور اللي تعتمد على التاريخ ما تنزل قبل جوابك.")
         save(state)
         print(f"asked about {month}")
 
@@ -150,7 +146,8 @@ def run(now: datetime) -> None:
         return
     if os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT"):
         try:
-            read_answers(state)
+            if os.environ.get("ANSWER", "").strip():
+                answer(state, os.environ["ANSWER"])
             ask(state, now)
         except SystemExit as exc:   # the pictures that need no answer still go out
             print(exc)
@@ -167,7 +164,7 @@ def check() -> None:
     import post
     bad = [p["file"] for p in load()["pictures"] if not post.url_ready(base() + p["file"], p["size"])]
     channel = post.find_channels().get("instagram")
-    telegram("getUpdates", timeout=0, allowed_updates=["message", "callback_query"])
+    telegram("getChat", chat_id=int(os.environ["TELEGRAM_CHAT"]))
     if bad or not channel:
         raise SystemExit(f"::error::pictures not reachable: {bad}, Instagram: {bool(channel)}")
     print(f"all {len(load()['pictures'])} pictures, Buffer's Instagram and Telegram are reachable")

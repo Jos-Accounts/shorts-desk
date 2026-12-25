@@ -1,11 +1,15 @@
 name: Occasion stories
 
-# Picture stories for the religious occasions (quran-make/occasions.py). Runs every two hours, because an answer about
-# the start of a month (the evening before Eid) has to be read the same night. Mostly there is nothing to do.
+# Picture stories for the religious occasions (quran-make/occasions.py). Runs every two hours, because GitHub drops
+# some scheduled runs. Mostly there is nothing to do. The phone app starts it with the owner's answer about a month.
 on:
   schedule:
     - cron: "23 */2 * * *"
   workflow_dispatch:
+    inputs:
+      answer:
+        description: "Official start of a month, for example 1448-10|2027-03-09"
+        default: ""
 
 permissions:
   contents: write
@@ -23,6 +27,7 @@ jobs:
       BUFFER_API_KEY: ${{ secrets.BUFFER_QURAN_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+      ANSWER: ${{ inputs.answer }}
       STORY_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/main/quran/occasions
     steps:
       - uses: actions/checkout@v4

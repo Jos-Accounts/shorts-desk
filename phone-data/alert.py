@@ -102,7 +102,7 @@ def never_sent(account: str, now: datetime) -> list[tuple[str, str]]:
         state = read(ROOT / "quran" / "occasions.json", {})
         for p in occasions.plan(state) if state["approved"] else []:
             if p["due"].date() == now.date() and now > p["due"] + SURE and p["key"] not in state["posted"]:
-                why = "" if p["ready"] else " لأن بداية الشهر ما تأكدت، اضغط الجواب في رسالة الشهر"
+                why = "" if p["ready"] else " لأن بداية الشهر ما تأكدت، اضغط بداية الشهر في صفحة Shorts Desk"
                 out.append((p["key"], f"القرآن: صورة المناسبة «{p['text']}» ما انرسلت اليوم{why}"))
     return out
 
