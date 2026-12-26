@@ -1,5 +1,4 @@
 #!/bin/bash
-# save.sh "message" path...   commit these paths and push, also when something else was pushed meanwhile
 msg="$1"; shift
 for p in "$@"; do [ -e "$p" ] && git add "$p"; done
 git diff --cached --quiet && { echo "nothing new to save"; exit 0; }

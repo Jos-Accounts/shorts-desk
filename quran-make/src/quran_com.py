@@ -1,7 +1,3 @@
-"""Quran.com API v4: KFGQPC Hafs text (for the Uthmanic Hafs font) and per-ayah audio with word timings.
-
-Every raw response is cached in cache/text/ and copied into each video's source.json.
-"""
 from __future__ import annotations
 
 import json
@@ -17,7 +13,7 @@ from common import CACHE, LOCAL_RECITERS, QURAN_COM_RECITATION, USER_AGENT, ayah
 
 API = "https://api.quran.com/api/v4"
 AUDIO_CDN = "https://verses.quran.com/"
-WAQF = re.compile(r"[ۖ-ۜ]")       # small high pause marks (sala, qala, jim, meem, la, three dots)
+WAQF = re.compile(r"[ۖ-ۜ]")
 AYAH_NUM = re.compile(r"[  ]*[٠-٩]+$")
 MARKS = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ࣰۭ-ࣿ]")
 
@@ -36,14 +32,12 @@ def _get_json(url: str, cache_file: Path) -> dict:
 
 
 def qpc_text(surah: int, ayah: int) -> tuple[str, dict]:
-    """KFGQPC Hafs text of one ayah, ending with its number (rendered as an ayah-end ornament by the font)."""
     raw = _get_json(f"{API}/quran/verses/qpc_hafs?verse_key={surah}:{ayah}",
                     CACHE / "text" / f"{ayah_ref(surah, ayah)}_qpc_hafs.json")
     return raw["verses"][0]["text_qpc_hafs"], raw
 
 
 def recitation(reciter_key: str, surah: int, ayah: int) -> tuple[str, list[tuple[int, int, int]], dict]:
-    """(audio url, [(word_position, start_ms, end_ms)], raw response) for one ayah."""
     if reciter_key in LOCAL_RECITERS:
         import local_reciter
         return local_reciter.recitation(reciter_key, surah, ayah)
@@ -84,15 +78,11 @@ def fetch_audio(reciter_key: str, surah: int, ayah: int) -> Path:
 
 
 def words_of(text: str) -> list[str]:
-    """Split qpc text into words. The trailing ayah number stays attached to the last word (NBSP)."""
     return [w for w in text.split(" ") if w]
 
 
 def phrases(words: list[str], max_chars: int, gaps: list[float] | None = None) -> list[tuple[int, int]]:
-    """Split one ayah's words into display phrases: break after pause marks, then split any phrase longer
-    than max_chars base letters at the reciter's longest breath (gaps[i] = silence after word i, seconds),
-    keeping the pieces reasonably balanced. Returns (first_word_idx, last_word_idx_exclusive)."""
-    def letters(w: str) -> int:  # base letters only: harakat and small marks take no width
+    def letters(w: str) -> int:
         return len(MARKS.sub("", AYAH_NUM.sub("", w)))
 
     def split(a: int, b: int) -> list[tuple[int, int]]:

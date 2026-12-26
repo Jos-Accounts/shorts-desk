@@ -1,6 +1,5 @@
 name: Buffer queue (Quran, read-only)
 
-# Lists the qurano_97 posts waiting in Buffer, to confirm nothing is doubled.
 on:
   workflow_dispatch:
 

@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Remove one queued Buffer post by id (used when a video moves off Buffer).
-
-  BUFFER_POST_ID=<id> python buffer_remove.py
-
-Prints the delete mutation Buffer offers, calls it, and clears the Buffer
-record for that post from hadith/posted.json so the log matches.
-"""
 import json
 import os
 import sys

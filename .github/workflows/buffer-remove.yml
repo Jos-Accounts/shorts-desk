@@ -1,7 +1,5 @@
 name: Remove a Buffer post
 
-# Removes one queued post from Buffer by its id (see hadith/posted.json,
-# "buffer_post_id"), e.g. when a video was already posted another way.
 on:
   workflow_dispatch:
     inputs:

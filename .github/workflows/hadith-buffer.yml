@@ -1,8 +1,5 @@
 name: Haditho_97 via Buffer (Instagram + TikTok)
 
-# Keeps the next few Haditho_97 videos queued in the Haditho_97 Buffer account
-# (secret BUFFER_API_KEY_HADITH), each at 18:00 Riyadh on its day. Buffer does
-# the publishing, so a late or missed GitHub run never delays a post.
 on:
   schedule:
     - cron: "17 6 * * *"

@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""Picture stories on the Quran Instagram for the religious occasions of the year.
-
-  python quran-make/occasions.py run      ask the owner about month starts, take the answer (ANSWER), hand due pictures to Buffer
-  python quran-make/occasions.py check    are all pictures, Buffer and Telegram reachable? sends nothing
-  python quran-make/occasions.py plan     the coming pictures with their dates
-
-quran/occasions.json holds the pictures, what went out, and the month starts by the Umm al-Qura calendar.
-The real start depends on the moon sighting. For Ramadan, Shawwal, Dhu al-Hijjah and Muharram the owner gets a Telegram
-message and presses the right day in the phone app (Telegram's own buttons cannot be used: Moochie on the PC reads the
-same bot and would take the presses away). The answer moves the dates. Pictures marked "sure" are never posted before that answer, the
-others are still right when the month starts a day earlier or later.
+"""Usage:
+  python quran-make/occasions.py run
+  python quran-make/occasions.py check
+  python quran-make/occasions.py plan
 """
 from __future__ import annotations
 
@@ -24,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 STATE = ROOT / "quran" / "occasions.json"
-TZ = timezone(timedelta(hours=3))   # Riyadh
+TZ = timezone(timedelta(hours=3))
 AHEAD, DAY = timedelta(hours=20), timedelta(days=1)
 NAMES = {"09": "رمضان", "10": "شوال (العيد)", "12": "ذي الحجة", "01": "محرم"}
 DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
@@ -39,7 +32,6 @@ def save(state: dict) -> None:
 
 
 def plan(state: dict) -> list[dict]:
-    """Every picture of every known month, in order of time."""
     out = []
     for month, start in state["months"].items():
         sure = month in state["confirmed"]
@@ -54,9 +46,8 @@ def plan(state: dict) -> list[dict]:
 
 
 def question(state: dict, month: str) -> tuple[datetime, list[date]]:
-    """When to ask about the start of this month, and the days it can be."""
     start, m = date.fromisoformat(state["months"][month]), month[-2:]
-    if m == "10":   # the evening of 29 Ramadan: tomorrow or the day after
+    if m == "10":
         ramadan = state["confirmed"].get(month[:-2] + "09")
         first = date.fromisoformat(ramadan) + 29 * DAY if ramadan else start
         return datetime.combine(first - DAY, time(20), TZ), [first, first + DAY]
@@ -69,7 +60,7 @@ def telegram(method: str, **body) -> dict:
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)["result"]
-    except urllib.error.HTTPError as exc:   # never print the address: the key is part of it
+    except urllib.error.HTTPError as exc:
         raise SystemExit(f"::error::Telegram refused {method} ({exc.code})") from None
     except urllib.error.URLError:
         raise SystemExit("::error::Telegram could not be reached") from None
@@ -80,7 +71,6 @@ def day_name(d: date) -> str:
 
 
 def answer(state: dict, words: str) -> None:
-    """The button the owner pressed in the phone app, "1448-10|2027-03-09". The app starts this job with it."""
     month, _, day = words.strip().partition("|")
     if day not in state["asked"].get(month, {}).get("days", []):
         raise SystemExit("::error::This is not an answer to an open question about a month")
@@ -100,7 +90,7 @@ def ask(state: dict, now: datetime) -> None:
         if not when <= now < when + 9 * DAY or asked and now - datetime.fromisoformat(asked) < timedelta(hours=22):
             continue
         name = NAMES[month[-2:]]
-        state["asked"][month] = {"at": now.isoformat(timespec="minutes"), "days": [str(d) for d in days]}   # the app shows these as buttons
+        state["asked"][month] = {"at": now.isoformat(timespec="minutes"), "days": [str(d) for d in days]}
         telegram("sendMessage", chat_id=int(os.environ["TELEGRAM_CHAT"]),
                  text=f"🌙 متى أول {name} حسب الإعلان الرسمي؟\nبعد الإعلان افتح صفحة Shorts Desk من جوالك واضغط اليوم الصحيح. الصور اللي تعتمد على التاريخ ما تنزل قبل جوابك.")
         save(state)
@@ -115,7 +105,7 @@ def queue(state: dict, now: datetime) -> None:
         if not p["ready"]:
             print(f"{p['key']} waits for the owner's answer about the month")
             continue
-        due = max(p["due"], now + timedelta(minutes=15))   # a late answer: still today
+        due = max(p["due"], now + timedelta(minutes=15))
         if due.date() != p["due"].date():
             continue
         if not post.url_ready(url := base() + p["file"], p["size"]):
@@ -149,7 +139,7 @@ def run(now: datetime) -> None:
             if os.environ.get("ANSWER", "").strip():
                 answer(state, os.environ["ANSWER"])
             ask(state, now)
-        except SystemExit as exc:   # the pictures that need no answer still go out
+        except SystemExit as exc:
             print(exc)
             queue(state, now)
             raise

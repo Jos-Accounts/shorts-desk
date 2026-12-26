@@ -1,8 +1,3 @@
-"""Text cards (Arabic via real shaping in headless Chromium) and ffmpeg compositing helpers.
-
-Arabic is never drawn with ffmpeg drawtext. Each card is an HTML page rendered by
-Chromium with the Amiri Quran font (OFL), screenshotted with a transparent background.
-"""
 from __future__ import annotations
 
 import html
@@ -12,8 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import FONT_FILE, H, W  # noqa: E402
 
-SAFE_TOP = int(H * 0.12)        # 230 px: nothing above (TikTok UI)
-SAFE_BOTTOM = int(H * 0.80)     # 1536 px: nothing below (TikTok UI)
+SAFE_TOP = int(H * 0.12)
+SAFE_BOTTOM = int(H * 0.80)
 
 CSS = """
 @font-face { font-family: 'AmiriQ'; src: url("file:///{font}") format('truetype'); }
@@ -60,7 +55,6 @@ html, body { margin:0; padding:0; background: transparent; width:{w}px; height:{
 
 
 def _fill(template: str, **kw) -> str:
-    """Replace {key} tokens only (CSS/JS braces are left alone)."""
     out = template
     for k, v in kw.items():
         out = out.replace("{" + k + "}", str(v))
@@ -81,7 +75,6 @@ def _screenshot_html(page, html_text: str, out: Path) -> None:
 
 
 def render_cards(ayat: list[dict], out_dir: Path) -> list[Path]:
-    """One transparent 1080x1920 PNG per ayah (Arabic + English, centred in the safe zone)."""
     from playwright.sync_api import sync_playwright
     out_dir.mkdir(parents=True, exist_ok=True)
     font_url = FONT_FILE.as_posix()
@@ -91,7 +84,6 @@ def render_cards(ayat: list[dict], out_dir: Path) -> list[Path]:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": W, "height": H})
         for i, a in enumerate(ayat):
-            # Caption-style ornate brackets around the Arabic verse.
             ar_text = f"﴾{a['arabic']}﴿"
             css = _fill(CSS, font=font_url, w=W, h=H, top=SAFE_TOP, zone=zone, ar_size=112, en_size=46)
             doc = _fill(CARD_HTML, css=css, arabic=html.escape(ar_text), english=html.escape(a["english"]),
@@ -102,8 +94,6 @@ def render_cards(ayat: list[dict], out_dir: Path) -> list[Path]:
         browser.close()
     return paths
 
-
-# ---------- cinematic style (one phrase at a time, low on the frame, like a film subtitle) ----------
 
 PHRASE_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: 'Hafs'; src: url("{font_quran}"); }
@@ -139,17 +129,16 @@ def _data_url(p: Path) -> str:
 
 
 def phrase_layout(w: int, h: int, layout: str | None = None) -> dict:
-    if layout == "owner":   # owner style: Arabic centred in the lower half, room for the English line below
+    if layout == "owner":
         if h > w:
             return dict(cy=int(h * 0.62), size=80, minsize=56, maxw=w - 100, c1=46, c2=30)
         return dict(cy=int(h * 0.70), size=72, minsize=54, maxw=int(w * 0.8), c1=46, c2=30)
-    if h > w:   # 9:16 — keep clear of TikTok's bottom 20 % UI
+    if h > w:
         return dict(cy=int(h * 0.70), size=80, minsize=56, maxw=w - 100, c1=46, c2=30)
-    return dict(cy=int(h * 0.885), size=72, minsize=54, maxw=int(w * 0.8), c1=46, c2=30)  # 16:9 film subtitle
+    return dict(cy=int(h * 0.885), size=72, minsize=54, maxw=int(w * 0.8), c1=46, c2=30)
 
 
 def render_phrases(texts: list[str], out_dir: Path, w: int, h: int, layout: str | None = None) -> list[Path]:
-    """One transparent PNG per phrase (Quran text in the KFGQPC Uthmanic Hafs font, real shaping in Chromium)."""
     from playwright.sync_api import sync_playwright
     from common import FONT_QURAN, FONT_UI
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -199,8 +188,6 @@ window.fit = function () {
 
 
 def render_english(texts: list[str], out_dir: Path, w: int, h: int) -> list[Path]:
-    """Owner style: one transparent PNG per ayah with the English translation, small and light, just under the
-    Arabic line (phrase_layout 'owner')."""
     from playwright.sync_api import sync_playwright
     lay = phrase_layout(w, h, "owner")
     size, minsize = (30, 22) if w > h else (34, 24)
@@ -229,7 +216,7 @@ def _shot(page, doc: str, out: Path, w: int, h: int) -> None:
     page.evaluate("Promise.all([document.fonts.load('40px Hafs'), document.fonts.load('40px UiAr')])")
     page.evaluate("document.fonts.ready")
     page.wait_for_function("[...document.fonts].every(f => f.status === 'loaded')")
-    page.evaluate("window.fit()")  # fit only after the real fonts are in, so widths are measured correctly
+    page.evaluate("window.fit()")
     page.screenshot(path=str(out), omit_background=True, clip={"x": 0, "y": 0, "width": w, "height": h})
 
 

@@ -1,8 +1,5 @@
 name: Haditho_97 re-queue with new captions
 
-# Removes the Haditho_97 posts that are still waiting in Buffer (due more than
-# 20 minutes from now) and queues them again, so they pick up the current
-# captions from hadith/schedule.json. Published posts are not touched.
 on:
   workflow_dispatch:
     inputs:

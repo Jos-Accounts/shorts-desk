@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Render one Haditho_97 video in the h1 style, no AI needed.
-
-  python hadith-render/render.py kafil [--out FILE]
-  python hadith-render/render.py --batch 5     the next 5 not rendered yet
-
-Inputs: hadith-voice/out/<name>.mp3 + .json (ElevenLabs, with timings) and
-hadith-render/meta/<name>.json (hook, source, translation, scene).
-The scene art is the lower part of an already finished video; the text on top
-is drawn in headless Chromium, which shapes Arabic correctly.
-
-Needs: ffmpeg, ffprobe, playwright (with Edge or Chromium), network for fonts.
-"""
 from __future__ import annotations
 
 import argparse
@@ -24,10 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / "hadith-render"
 W, H, FPS = 1080, 1920, 30
-LEAD = 1.5      # hook card alone, then the voice starts
-PAUSE = 0.6     # extra pause between script lines
-TAIL = 4.0      # silent ending with the source card
-TOP = 1010      # text layer height; the donor scene shows below it
+LEAD = 1.5
+PAUSE = 0.6
+TAIL = 4.0
+TOP = 1010
 FADE = (930, 1010)
 
 
@@ -40,7 +28,6 @@ def duration(path: Path) -> float:
 
 
 def script_lines(data: dict) -> list[list[tuple[str, float, float]]]:
-    """Words with start/end times, grouped by script line. [delivery tags] are dropped."""
     al = data["alignment"]
     lines, words, word, start, end, tag = [], [], "", 0.0, 0.0, False
     for ch, s, e in zip(al["characters"], al["character_start_times_seconds"], al["character_end_times_seconds"]):
@@ -68,7 +55,6 @@ def script_lines(data: dict) -> list[list[tuple[str, float, float]]]:
 
 
 def timeline(lines: list, pause: float) -> tuple[list, list]:
-    """Voice cut points (in mp3 time) and the delay of each line in the video."""
     cuts, delays = [0.0], []
     for i, line in enumerate(lines):
         delays.append(LEAD + i * pause)
@@ -109,8 +95,6 @@ def scenes(meta: dict, lines: list, delays: list, total: float) -> list[dict]:
 
 
 def spaced_voice(voice: Path, cuts: list, delays: list, total: float, out: Path) -> None:
-    """The voice cut at the line breaks, with the pauses added. A step of its own: mixed together
-    with the picture, ffmpeg lost the timestamps and the video came out silent."""
     n = len(cuts)
     graph = f"[1:a]asplit={n}" + "".join(f"[s{i}]" for i in range(n)) + ";"
     for i in range(n):
@@ -123,18 +107,13 @@ def spaced_voice(voice: Path, cuts: list, delays: list, total: float, out: Path)
 
 
 def own_scene(pictures: list[Path], starts: list[float], total: float, out: Path) -> None:
-    """A moving background from this hadith's own pictures or film clips, each shown from its start time.
-
-    The picture fills the frame. Above TOP, where the text stands, it melts into a calm sky in its own
-    colours, so the page keeps the look of the channel."""
-    mix = 0.8   # seconds two pictures overlap
+    mix = 0.8
     cmd, graph, ends = ["ffmpeg", "-v", "error", "-nostdin", "-y"], "", starts[1:] + [total]
     for i, (pic, a, b) in enumerate(zip(pictures, starts, ends)):
         length = b - a + (mix if i + 1 < len(pictures) else 0)
         still = pic.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
         cmd += (["-loop", "1", "-framerate", str(FPS)] if still else ["-stream_loop", "-1"]) + ["-t", f"{length:.3f}", "-i", str(pic)]
         n = max(1, int(length * FPS))
-        # a still gets a slow push-in, drawn at double size so it glides instead of stepping
         move = (f"scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={W * 2}:{H * 2},"
                 f"zoompan=z='1+0.09*on/{n}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)*0.75':d=1:s={W}x{H}:fps={FPS}" if still else
                 f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}")
@@ -159,20 +138,17 @@ def loudness(path: Path) -> float:
 
 
 def check_sound(video: Path, voice: Path) -> None:
-    """Never hand over a video whose voice is missing or much quieter than the recording."""
     if loudness(video) < loudness(voice) - 6:
         sys.exit("::error::A video came out without its voice, so it was not kept. Press the button again.")
 
 
 def waiting() -> list[str]:
-    """Names that have details and a voice-over but no video yet."""
     sys.path.insert(0, str(ROOT / "maker"))
     import hadith
     return [n for n in hadith.unfinished() if (ROOT / "hadith-voice" / "out" / f"{n}.mp3").exists()]
 
 
 def checked(name: str) -> bool:
-    """The text first, then the finished video. A faulty video is made once more; what stays wrong is not handed over."""
     sys.path.insert(0, str(ROOT / "maker"))
     import verify
     meta = json.loads((HERE / "meta" / f"{name}.json").read_text(encoding="utf-8"))
@@ -194,7 +170,6 @@ def checked(name: str) -> bool:
 
 
 def set_aside(name: str) -> None:
-    """Otherwise the next run would count it as ready and try the same one again."""
     path = ROOT / "hadith" / "on-hold.json"
     held = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
     path.write_text(json.dumps(sorted({*held, name}), ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -245,7 +220,6 @@ def render(name: str, target: str | None = None) -> None:
             donor = tmp / "scene.mp4"
             own_scene(own, starts, total, donor)
         dur = duration(donor)
-        # How bright the sky behind the text is, ten times a second: decides between dark and light text.
         light = list(run(["ffmpeg", "-v", "error", "-i", str(donor), "-vf",
                           f"scale={W}:{H},fps=10,crop=8:80:2:410,format=gray,scale=1:1:flags=area", "-f", "rawvideo", "-pix_fmt", "gray", "-"]))
         try:
@@ -265,7 +239,6 @@ def render(name: str, target: str | None = None) -> None:
             sys.exit("Fonts did not load (network?)")
         page.evaluate("fit()")
 
-        # Text frames go to a file first: feeding ffmpeg live makes it buffer the donor and crawl.
         frames = int(total * FPS)
         last_key, shot = None, b""
         with open(tmp / "text.pngs", "wb") as fh:
@@ -277,14 +250,10 @@ def render(name: str, target: str | None = None) -> None:
                 if f % (FPS * 5) == 0:
                     print(f"{f * 100 // frames}%", flush=True)
         spaced_voice(voice, cuts, delays, total, tmp / "voice.wav")
-        # picture: donor stretched to the new length, text layer on top
-        # The donor's own text is covered by its sky, taken from the empty left edge of the same frame, so the
-        # colours match also when the light in the scene changes. The median drops sparks that drift past the edge. It fades out where the drawing begins.
         page.evaluate("skyMask()")
         (tmp / "mask.png").write_bytes(page.screenshot(type="png"))
-        if own:   # its text area is already calm
+        if own:
             (tmp / "mask.png").write_bytes((HERE / "clear.png").read_bytes())
-        # Not gbrp here: GitHub's ffmpeg (8.0.1) then leaves the last 8 columns of the picture black.
         graph = (f"[0:v]setpts=PTS*{total / dur},fps={FPS},scale={W}:{H},format=yuv444p,split[bg][edge];"
                  f"[edge]crop=50:{TOP}:2:0,scale=5:{TOP}:flags=area,median=radius=2:radiusV=25,avgblur=sizeX=1:sizeY=6,crop=1:{TOP}:2:0,scale={W}:{TOP}:flags=neighbor[sky];"
                  f"[3:v]format=gray[mask];[sky][mask]alphamerge[cover];[bg][cover]overlay=0:0:format=yuv444[clean];"

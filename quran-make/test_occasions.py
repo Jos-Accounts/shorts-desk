@@ -1,4 +1,3 @@
-"""python quran-make/test_occasions.py    a whole Hijri year hour by hour, with a pretend Buffer and Telegram"""
 import json
 import os
 import sys
@@ -17,7 +16,6 @@ for p in real["pictures"]:
 
 
 def year(answers: dict) -> dict:
-    """answers: month -> which button (index), pressed two hours after the question. Returns file -> local time posted."""
     sent, presses, clock, told = {}, [], [None], set()
 
     def buffer(q, v):
@@ -30,7 +28,7 @@ def year(answers: dict) -> dict:
     def telegram(method, **b):
         assert method == "sendMessage" and b["chat_id"] == 7
 
-    def press():   # the app shows the open questions; the owner answers two hours later
+    def press():
         for month, x in o.load()["asked"].items():
             if month[-2:] in answers and month not in told:
                 told.add(month)
@@ -58,10 +56,10 @@ print(json.dumps(normal))
 assert normal == {"01": "01-09 20:00", "02": "02-03 20:00", "03": "02-08 20:00", "04": "02-27 20:00", "05": "03-05 20:00", "06": "03-06 20:00", "07": "03-09 08:00",
                   "08": "03-12 20:00", "09": "05-07 20:00", "10": "05-11 20:00", "11": "05-14 20:00", "12": "05-16 08:00", "13": "05-17 20:00", "14": "06-06 20:00", "15": "06-13 20:00"}
 assert late["07"] == "03-10 08:00" and late["11"] == "05-15 20:00" and late["12"] == "05-17 08:00" and late["15"] == "06-14 20:00"
-assert early["03"] == "02-07 22:38", early                                            # answered at 22: still goes out that evening
+assert early["03"] == "02-07 22:38", early
 assert early["05"] == "03-04 20:00" and early["07"] == "03-09 08:00" and early["11"] == "05-13 20:00" and early["15"] == "06-12 20:00"
-assert not {"05", "07", "11", "12", "13", "15"} & set(silent) and len(silent) == 9     # no answer: nothing that could be wrong
-for wrong in ("1448-10|2027-03-09", "junk"):                                           # only an answer to an open question counts
+assert not {"05", "07", "11", "12", "13", "15"} & set(silent) and len(silent) == 9
+for wrong in ("1448-10|2027-03-09", "junk"):
     try:
         o.answer({"asked": {}, "confirmed": {}}, wrong); raise AssertionError(wrong)
     except SystemExit:

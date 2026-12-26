@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""Daily health check for the Haditho_97 posting (runs on GitHub Actions).
-
-Checks, using the hadith Buffer account (BUFFER_API_KEY) and the files in hadith/:
-  1. posts due in the last 36 hours really went out (Buffer status "sent")
-  2. the Buffer queue holds exactly one post for every scheduled day in the
-     queue_ahead window, at the right time, with no duplicates or strays
-  3. every scheduled day through the end of the schedule has its video file
-     (right size, hook card at the start) and an Arabic-only caption
-  4. the Haditho_97 Buffer workflow ran recently without failures
-
-Safe fixes it makes on its own (unless DRY_RUN=1):
-  - a queued post missing from Buffer is queued again (post.py queue)
-  - a duplicate queued post (same day, same caption) is deleted from Buffer
-  - a post Buffer marked as failed is retried once, about 10 minutes later
-  - a scheduled day that was never queued and is already due is posted now
-
-Writes hadith/health.json and the GitHub job summary. Standard library only
-(plus ffmpeg for the hook check).
-"""
 from __future__ import annotations
 
 import json
@@ -39,7 +20,6 @@ TZ = post.TZ
 NOW = datetime.now(timezone.utc)
 TODAY = NOW.astimezone(TZ).date()
 HEALTH = post.DATA / "health.json"
-# Posts queued before this went through the old shared Buffer account, which this key cannot see.
 HADITH_BUFFER_SINCE = datetime(2026, 11, 27, tzinfo=timezone.utc)
 ALLOWED_LATIN = {"Haditho_97", "Shorts"}
 WANTED_FIELDS = ["id", "status", "dueAt", "sentAt", "createdAt", "text", "externalLink", "error", "errorMessage"]
@@ -59,10 +39,7 @@ def local(dt: datetime | None) -> str:
     return dt.astimezone(TZ).strftime("%a %d %b %H:%M") if dt else "?"
 
 
-# ---------------------------------------------------------------- Buffer
-
 def post_fields() -> str:
-    """Ask Buffer which of the fields we want its Post type has (the API changes)."""
     ty = post.gql('query { __type(name: "Post") { fields { name type { kind name ofType { kind name } } } } }')["__type"]
     have = {f["name"]: f for f in (ty or {}).get("fields") or []}
     out = []
@@ -106,7 +83,7 @@ def buffer_posts(service: str = "instagram") -> tuple[dict, list[dict]]:
             try:
                 res = post.gql(q, {"i": inp, "a": after})["posts"]
             except SystemExit:
-                try:  # older API shape without paging
+                try:
                     res = post.gql("query($i: PostsInput!) { posts(input: $i, first: 50) "
                                    f"{{ edges {{ node {{ {fields} }} }} }} }}", {"i": inp})["posts"]
                 except SystemExit as exc:
@@ -128,7 +105,6 @@ def delete_post(pid: str) -> None:
 
 
 def check_tiktok() -> None:
-    """Report which TikTok posts of the last 36 hours really went out."""
     try:
         _, bposts = buffer_posts("tiktok")
     except SystemExit as exc:
@@ -152,10 +128,7 @@ def check_tiktok() -> None:
             problems.append(f"{name} has not gone out on TikTok.")
 
 
-# ---------------------------------------------------------------- video + caption checks
-
 def has_hook(path: Path) -> bool | None:
-    """The green question card sits across the upper third at ~0.8 s."""
     try:
         raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.8", "-i", str(path), "-frames:v", "1", "-vf",
                               "crop=iw*0.5:ih*0.03:iw*0.25:ih*0.335,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
@@ -182,8 +155,6 @@ def norm_text(t: str) -> str:
     return re.sub(r"\s+", " ", t or "").strip()
 
 
-# ---------------------------------------------------------------- GitHub runs
-
 def workflow_runs() -> None:
     repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
     if not repo or not token:
@@ -208,8 +179,6 @@ def workflow_runs() -> None:
             info.append(f"{wf}: {len(ok)} successful run(s) in the last 26 hours, {len(bad)} failed.")
 
 
-# ---------------------------------------------------------------- main check
-
 def run_queue(env_extra: dict) -> bool:
     if DRY_RUN:
         info.append(f"DRY RUN: would run post.py queue {env_extra or ''}")
@@ -230,7 +199,6 @@ def check(final: bool) -> dict:
         if ch.get(flag):
             problems.append(f"The Buffer Instagram channel is {flag[2:].lower()}: nothing will post until it is fixed in Buffer.")
 
-    # id -> (posted key, record)
     known = {}
     for key, rec in posted.items():
         ig = rec.get("instagram")
@@ -238,12 +206,10 @@ def check(final: bool) -> dict:
             known[ig["buffer_post_id"]] = (key, rec)
 
     needs_queue = False
-    handled: set[str] = set()  # posted keys already dealt with in the "last 36 hours" check
-    # 1. posts due in the last 36 hours
+    handled: set[str] = set()
     recent = []
     for pid, (key, rec) in known.items():
         bp = byid.get(pid)
-        # Buffer's own time wins: a post may have been moved in Buffer after it was queued.
         due = ts((bp or {}).get("dueAt")) or ts((bp or {}).get("sentAt")) or ts(rec["instagram"].get("due"))
         if due and NOW - timedelta(hours=36) <= due <= NOW - timedelta(minutes=5):
             recent.append((due, pid, key, rec))
@@ -274,7 +240,6 @@ def check(final: bool) -> dict:
             if NOW - due > timedelta(minutes=45):
                 problems.append(f"{name} is still waiting in Buffer {int((NOW - due).total_seconds() // 60)} minutes after its time.")
         else:
-            # Not in Buffer under that id. Look for a sent post with the same caption.
             cap = norm_text(by_file.get(rec["file"], {}).get("caption", ""))
             twin = next((p for p in bposts if p["status"] == "sent" and cap and norm_text(p.get("text")) == cap), None)
             if twin:
@@ -282,7 +247,6 @@ def check(final: bool) -> dict:
             else:
                 problems.append(f"{name} is not in Buffer at all (deleted in Buffer?). Not sure it went out.")
 
-    # 2. today's / overdue regular days that were never queued
     for e in sched:
         if post.is_extra(e) or e["date"] != TODAY.isoformat():
             continue
@@ -292,7 +256,6 @@ def check(final: bool) -> dict:
                 ok = run_queue({"POST_FILE": e["file"]})
                 (fixed if ok else problems).append(f"{e['date']} ({e['file']}) was never queued; " + ("posting it now." if ok else "posting it failed."))
 
-    # 3. the queue window
     window = [e for e in post.upcoming(TODAY)]
     scheduled = [p for p in bposts if p["status"] == "scheduled"]
     seen_ids = set()
@@ -306,9 +269,9 @@ def check(final: bool) -> dict:
         if e["date"] in handled or "instagram_failed" in rec:
             continue
         if any(r.get("file") == e["file"] for k, r in posted.items() if k != e["date"]):
-            continue  # posted under another key; post.py never queues it twice
+            continue
         if ig and ts(ig.get("due")) and ts(ig["due"]) <= NOW:
-            continue  # already due: handled by the "last 36 hours" check above
+            continue
         if not bp or bp["status"] != "scheduled":
             if final:
                 problems.append(f"{e['date']} ({e['file']}) is not queued in Buffer.")
@@ -336,7 +299,6 @@ def check(final: bool) -> dict:
         if p["id"] in known:
             extras.append(f"{known[p['id']][1]['file']} at {local(ts(p.get('dueAt')))}")
             continue
-        # A stray: a duplicate of a known queued post can go; anything else is reported.
         twin = next((q for q in scheduled if q["id"] != p["id"] and q["id"] in known
                      and norm_text(q.get("text")) == norm_text(p.get("text"))
                      and (ts(q.get("dueAt")) or NOW).astimezone(TZ).date() == (ts(p.get("dueAt")) or NOW).astimezone(TZ).date()), None)
@@ -359,7 +321,6 @@ def check(final: bool) -> dict:
         if not run_queue({}):
             problems.append("Re-queueing the missing posts failed (see the run log).")
 
-    # 4. remaining videos
     left = [e for e in sched if not post.is_extra(e) and e["date"] > TODAY.isoformat()]
     dates = sorted(e["date"] for e in left)
     if dates:
@@ -404,7 +365,6 @@ def main() -> int:
     check_tiktok()
     workflow_runs()
     if fixed and not DRY_RUN:
-        # Re-read Buffer and posted.json after the fixes and report what is still wrong.
         before = list(problems)
         problems.clear()
         summary = check(final=True)

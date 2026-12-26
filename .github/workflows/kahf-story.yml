@@ -1,7 +1,5 @@
 name: Friday story
 
-# Every Thursday 20:00 Riyadh, the night of Friday: a picture story on the Quran Instagram (quran-make/story.py).
-# Handed to Buffer in the morning; the later runs only do something when an earlier one was dropped or failed.
 on:
   schedule:
     - cron: "17 6 * * 4"

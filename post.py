@@ -1,45 +1,4 @@
 #!/usr/bin/env python3
-"""Daily poster for the quran-shorts videos. Runs on GitHub Actions.
-
-Each run keeps the next config.json "queue_ahead" scheduled videos queued in
-Buffer, each for its own posting day (config.json "post_days") at the
-configured time. Buffer then publishes them to the connected Instagram and
-TikTok channels (plus YouTube Shorts and Facebook Reels once connected, see
-config.json "optional_platforms"), so a few missed GitHub runs never stop a post. Nothing here
-needs the owner's PC.
-
-Commands:
-  python post.py stage --out site      put the videos for yesterday, today,
-                                       tomorrow and the queue_ahead window
-                                       into site/v/ (the Pages site)
-  python post.py queue                 create the Buffer posts for the next
-                                       queue_ahead videos not yet queued
-  python post.py requeue               re-create the posts still waiting in Buffer
-                                       (new captions, cover or post time);
-                                       CLEAR_ONLY=1 only removes them
-  python post.py status                print what is scheduled and what is left
-
-Environment:
-  BUFFER_API_KEY   Buffer personal API key (GitHub secret)
-  PAGES_URL        base URL of the deployed Pages site, e.g. https://me.github.io/repo/
-  DRY_RUN=1        print what would be sent, change nothing
-  POST_NOW=1       queue: post the next unposted video right away (in about 10
-                   minutes) instead of waiting for its date. It is logged under
-                   today's date; run poster_sync.py sync afterwards so the
-                   schedule moves the other videos up.
-  FILL_MISSING=1   queue: take the most recently posted video and post it right
-                   away (about 10 minutes) to every platform in config.json it
-                   has not gone to yet, e.g. a newly connected Instagram. The
-                   schedule is not touched.
-  POST_FILE=x.mp4  queue: post this schedule.json video right away (about 10
-                   minutes), or at POST_AT (local "YYYY-MM-DDTHH:MM"), logged under its own schedule key. Used for extra
-                   videos (kind "extra"), which the daily queue never picks.
-  ACCOUNT=hadith   use the files in hadith/ (Haditho_97) instead of the top level
-  BUFFER_API_URL   override the API endpoint (tests only)
-  TODAY            override today's date, YYYY-MM-DD (tests only)
-
-Only the Python standard library is used.
-"""
 
 from __future__ import annotations
 
@@ -58,8 +17,6 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
-# ACCOUNT=hadith reads hadith/config.json, hadith/schedule.json and hadith/posted.json
-# (the Haditho_97 account). No ACCOUNT = the original quran-shorts files at the top level.
 ACCOUNT = os.environ.get("ACCOUNT", "").strip()
 DATA = ROOT / ACCOUNT if ACCOUNT else ROOT
 CONFIG = json.loads((DATA / "config.json").read_text(encoding="utf-8"))
@@ -70,11 +27,11 @@ DRY_RUN = os.environ.get("DRY_RUN", "") not in ("", "0", "false")
 POST_NOW = os.environ.get("POST_NOW", "") not in ("", "0", "false")
 FILL_MISSING = os.environ.get("FILL_MISSING", "") not in ("", "0", "false")
 POST_FILE = os.environ.get("POST_FILE", "").strip()
-POST_AT = os.environ.get("POST_AT", "").strip()  # with POST_FILE: local time "YYYY-MM-DDTHH:MM" (config timezone) instead of ~10 minutes
+POST_AT = os.environ.get("POST_AT", "").strip()
 TZ = ZoneInfo(CONFIG["timezone"])
 SERVICES = {"instagram", "tiktok", "youtube", "facebook"}
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # captions are Arabic
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 def log(msg: str) -> None:
@@ -82,7 +39,6 @@ def log(msg: str) -> None:
 
 
 def gh_warning(msg: str) -> None:
-    # Shows as a yellow annotation on the GitHub Actions run page.
     print(f"::warning::{msg}", flush=True)
 
 
@@ -107,12 +63,10 @@ def entries_on(day: date) -> list[dict]:
 
 
 def is_extra(e: dict) -> bool:
-    """Extra videos are posted only on request (POST_FILE), never by the daily queue."""
     return e.get("kind") == "extra"
 
 
 def upcoming(day: date) -> list[dict]:
-    """The next queue_ahead scheduled videos from day on (Buffer free plan allows 10 per channel)."""
     ahead = max(1, int(CONFIG.get("queue_ahead", 1)))
     return [e for e in SCHEDULE["videos"] if e["date"] >= day.isoformat() and not is_extra(e)][:ahead]
 
@@ -123,10 +77,7 @@ def next_unposted(posted: dict, day: date) -> dict | None:
                  and not is_extra(e)), None)
 
 
-# ---------------------------------------------------------------- stage
-
 def cmd_stage(args: argparse.Namespace) -> int:
-    """Download the release assets for yesterday..tomorrow into <out>/v/."""
     out = Path(args.out) / "v"
     out.mkdir(parents=True, exist_ok=True)
     t = today()
@@ -156,8 +107,6 @@ def cmd_stage(args: argparse.Namespace) -> int:
         log(f"staged {e['file']} ({dest.stat().st_size} bytes)")
     return 0
 
-
-# ---------------------------------------------------------------- Buffer API
 
 def gql(query: str, variables: dict | None = None) -> dict:
     key = os.environ.get("BUFFER_API_KEY", "")
@@ -191,9 +140,6 @@ def _norm(name: str) -> str:
 
 
 def channel_wanted(svc: str, name: str) -> bool:
-    """config.json "channel_names" pins a platform to one Buffer channel by name.
-    Without a pin, channels pinned by another account's folder (e.g. hadith/ for
-    Haditho_97) are left alone, so the quran posts never go to the hadith account."""
     pinned = CONFIG.get("channel_names", {}).get(svc)
     if pinned:
         return _norm(name) == _norm(pinned)
@@ -205,15 +151,10 @@ def channel_wanted(svc: str, name: str) -> bool:
 
 
 def all_platforms() -> list[str]:
-    """config.json "platforms" must be connected (a missing one fails the run).
-    "optional_platforms" (e.g. youtube, facebook) are posted to once they are
-    connected in Buffer and silently skipped until then."""
     return list(CONFIG["platforms"]) + [p for p in CONFIG.get("optional_platforms", []) if p not in CONFIG["platforms"]]
 
 
-# ---------------------------------------------------------------- captions
-
-RECITER_TAGS = {  # English hashtag in the PC caption -> the Arabic one people search for
+RECITER_TAGS = {
     "#minshawi": "#المنشاوي", "#ghaith_samrin": "#غيث_سمرين", "#omar_diaa_aldeen": "#عمر_بن_ضياء_الدين",
     "#mahmoud_gamal": "#محمود_جمال", "#muhammad_alqarni": "#محمد_القرني",
 }
@@ -222,7 +163,6 @@ CTA = ("شاركها بنية الأجر، لعلها تكون صدقة جاري
 
 
 def passage_key(file: str) -> str:
-    """'2026-11-23_39-53.mp4' -> '39:53', '2026-11-21_19-4-5.mp4' -> '19:4-5'."""
     ref = Path(file).stem.split("_", 1)[-1]
     surah, _, rest = ref.partition("-")
     return f"{surah}:{rest}"
@@ -234,10 +174,6 @@ def load_hooks() -> dict:
 
 
 def reach_caption(entry: dict) -> str:
-    """config.json "caption_style": "reach" rewrites the PC caption for reach:
-    a short hook line first (hooks.json; "caption_hook": false leaves it out), the verse in correctly ordered ornate
-    brackets, the surah and reciter, a share/save line, the English, and five
-    Arabic-first hashtags. Any caption it can't parse is sent unchanged."""
     cap = entry["caption"]
     if CONFIG.get("caption_style") != "reach" or "\n- - -\n" not in cap:
         return cap
@@ -247,8 +183,6 @@ def reach_caption(entry: dict) -> str:
         return cap
     old_tags, info = lines[-1].split(), lines[:-1]
     surah_line, english = info[0], info[1:]
-    # The PC writes U+FD3E ... U+FD3F, which shows the brackets back to front in
-    # right-to-left text. Arabic opens with U+FD3F and closes with U+FD3E.
     verse = verse.strip().strip("﴾﴿").strip()
     hooks = load_hooks() if CONFIG.get("caption_hook", True) else {}
     hook = hooks.get(passage_key(entry["file"]))
@@ -264,7 +198,6 @@ def reach_caption(entry: dict) -> str:
 
 
 def youtube_title(caption: str) -> str:
-    """YouTube needs a title (max 100 chars): the caption's hook line, plus #Shorts if it fits."""
     first = next((ln.strip() for ln in caption.splitlines() if ln.strip() and not ln.strip().startswith("#")), "")
     first = re.sub(r"\s+", " ", first)
     if len(first) > 100:
@@ -274,7 +207,6 @@ def youtube_title(caption: str) -> str:
 
 
 def find_channels() -> dict[str, dict]:
-    """Return {"instagram": channel, "tiktok": channel} from the Buffer account."""
     orgs = gql("query { account { organizations { id name } } }")["account"]["organizations"]
     found: dict[str, dict] = {}
     for org in orgs:
@@ -298,7 +230,6 @@ mutation($input: CreatePostInput!) {
 
 
 def limit_hashtags(text: str, keep: int) -> str:
-    """TikTok through Buffer takes at most 5 hashtags: keep the first `keep`."""
     seen = 0
 
     def one(m):
@@ -313,8 +244,6 @@ _TRIAL_VALUE: list = []
 
 
 def trial_strategy() -> str | None:
-    """Buffer's enum value for "graduate the trial reel to followers if it does well"
-    (read from the schema, so a renamed value doesn't break posting)."""
     if not _TRIAL_VALUE:
         try:
             ty = gql('query { __type(name: "InstagramTrialReelGraduationStrategy") { enumValues { name } } }')["__type"]
@@ -331,9 +260,6 @@ def trial_strategy() -> str | None:
 
 
 def wants_trial(entry: dict) -> bool:
-    """config.json "instagram_trial_reels": "off" (default), "all", or "alternate"
-    (every other day, so normal and trial reels can be compared). Trial reels are
-    shown to non-followers first; Instagram shares them to followers if they do well."""
     mode = str(CONFIG.get("instagram_trial_reels", "off")).lower()
     if mode == "all":
         return True
@@ -355,7 +281,7 @@ def create_post(channel: dict, entry: dict, video_url: str, due: datetime) -> st
             metadata["instagram"]["trialReelGraduationStrategy"] = "<from Buffer schema>"
     elif svc == "youtube":
         metadata = {"youtube": {"type": "short", "title": youtube_title(reach_caption(entry)),
-                                "categoryId": str(CONFIG.get("youtube_category_id", "27")),  # 27 = Education
+                                "categoryId": str(CONFIG.get("youtube_category_id", "27")),
                                 "privacy": "public", "madeForKids": False, "notifySubscribers": True}}
         if CONFIG.get("youtube_label_ai") is not None:
             metadata["youtube"]["isAiGenerated"] = bool(CONFIG["youtube_label_ai"])
@@ -389,7 +315,6 @@ def create_post(channel: dict, entry: dict, video_url: str, due: datetime) -> st
     except (Exception, SystemExit) as exc:  # noqa: BLE001
         res = {"message": str(exc)}
     if res.get("__typename") != "PostActionSuccess" and "trialReelGraduationStrategy" in metadata.get("instagram", {}):
-        # Trial reels are not open to every account: post a normal reel instead of missing the day.
         gh_warning(f"instagram trial reel refused ({res.get('message') or res}); posting a normal reel")
         del metadata["instagram"]["trialReelGraduationStrategy"]
         res = gql(CREATE_POST, {"input": payload})["createPost"]
@@ -400,10 +325,7 @@ def create_post(channel: dict, entry: dict, video_url: str, due: datetime) -> st
     return res["post"]["id"]
 
 
-# ---------------------------------------------------------------- queue
-
 def url_ready(url: str, size: int) -> bool:
-    """True when the video is served directly (no redirect) at the full size."""
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k):
             return None
@@ -428,7 +350,6 @@ def due_time(day: date) -> datetime:
 def cmd_queue(args: argparse.Namespace) -> int:
     t = today()
     posted = load_posted()
-    # A video already posted on another day (for example by a POST_NOW test) never goes out twice.
     todays = [e for e in upcoming(t) if posted.get(e["date"], {}).get("file", e["file"]) == e["file"]
               and not any(p.get("file") == e["file"] for d, p in posted.items() if d != e["date"])]
     if POST_FILE:
@@ -468,8 +389,6 @@ def cmd_queue(args: argparse.Namespace) -> int:
         return 0
 
     pages = os.environ.get("PAGES_URL", "").rstrip("/")
-    # VIDEO_BASE_URL: serve the files from elsewhere (e.g. raw.githubusercontent.com
-    # for hadith/videos) when the Pages deploy failed.
     video_base = os.environ.get("VIDEO_BASE_URL", "").rstrip("/") or (f"{pages}/v" if pages else "")
     if not video_base and not DRY_RUN:
         raise SystemExit("PAGES_URL is not set")
@@ -489,7 +408,7 @@ def cmd_queue(args: argparse.Namespace) -> int:
         if not todo:
             log(f"{entry['date']}: already queued on {', '.join(sorted(channels))}")
             continue
-        if video_base:  # also checked on dry runs: it only reads the public link
+        if video_base:
             for i in range(20):
                 if url_ready(url, entry["size"]):
                     break
@@ -518,7 +437,7 @@ def cmd_queue(args: argparse.Namespace) -> int:
             record[svc] = {"buffer_post_id": post_id, "due": due.isoformat(), "queued_at": datetime.now(timezone.utc).isoformat()}
             log(f"{entry['date']} {svc}: queued {entry['file']} for {due.isoformat()} (post {post_id})")
             if not DRY_RUN:
-                save_posted(posted)  # at once: a later failure must not lose this post (duplicates)
+                save_posted(posted)
     if not DRY_RUN:
         save_posted(posted)
     if failures or missing:
@@ -527,21 +446,15 @@ def cmd_queue(args: argparse.Namespace) -> int:
 
 
 def cmd_requeue(args: argparse.Namespace) -> int:
-    """Remove the posts still waiting in Buffer (due more than 20 minutes from
-    now) and queue them again, so they pick up the current captions, cover and
-    post time. Published posts are never touched."""
     posted = load_posted()
     cutoff = datetime.now(timezone.utc) + timedelta(minutes=20)
     waiting = [(day, svc, rec[svc]["buffer_post_id"]) for day, rec in sorted(posted.items()) for svc in SERVICES
                if isinstance(rec.get(svc), dict) and rec[svc].get("buffer_post_id")
                and datetime.fromisoformat(rec[svc]["due"]) > cutoff]
     log(f"{len(waiting)} queued Buffer posts to re-create")
-    # Check every video is reachable before deleting anything, so a failed
-    # re-create never leaves a day empty.
     pages = os.environ.get("PAGES_URL", "").rstrip("/")
     base = os.environ.get("VIDEO_BASE_URL", "").rstrip("/") or (f"{pages}/v" if pages else "")
     sizes = {e["file"]: e["size"] for e in SCHEDULE["videos"]}
-    # The files that will be queued again are the ones schedule.json now lists for those days.
     for f in sorted({e["file"] for d, _, _ in waiting for e in SCHEDULE["videos"] if e["date"] == d}):
         if base and not url_ready(f"{base}/{f}", sizes.get(f, -1)):
             raise SystemExit(f"{base}/{f} is not reachable; nothing was removed from Buffer.")
@@ -556,9 +469,9 @@ def cmd_requeue(args: argparse.Namespace) -> int:
         del posted[day][svc]
         if not any(k in SERVICES for k in posted[day]):
             del posted[day]
-        save_posted(posted)  # after each delete, so a failure later never loses track
+        save_posted(posted)
     if DRY_RUN or os.environ.get("CLEAR_ONLY", "") not in ("", "0", "false"):
-        return 0  # CLEAR_ONLY=1: leave the days empty, e.g. before poster_sync.py moves the schedule
+        return 0
     return cmd_queue(args)
 
 
@@ -580,7 +493,6 @@ SCHEMA_TYPES = ["CreatePostInput", "AssetInput", "VideoAssetInput", "VideoMetada
 
 
 def cmd_schema(args: argparse.Namespace) -> int:
-    """Read-only: print Buffer's schema for the types createPost uses."""
     def tname(t):
         return t["name"] or f"{t['kind']}({tname(t['ofType'])})"
     q = """query($n: String!) { __type(name: $n) { kind name

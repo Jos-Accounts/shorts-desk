@@ -1,10 +1,3 @@
-"""Build Quran-recitation shorts.
-
-  python src/make_video.py --next           next unused plan row -> output/ready/<date>_<surah>-<ayah>/
-  python src/make_video.py --batch 5        next 5 unused rows, one a day on the free days from tomorrow
-  python src/make_video.py --entry 3        build plan row id 3 into output/test/ (QA videos)
-  python src/make_video.py --check          re-verify everything in output/ready (and output/test)
-"""
 from __future__ import annotations
 
 import argparse
@@ -33,7 +26,6 @@ FOOTAGE_DIR = common.ASSETS / "footage"
 REVIEW_DIR = CACHE / "review"
 WORK = CACHE / "work"
 
-# plan theme -> footage themes (only clips marked approved=yes are used)
 THEME_FOOTAGE = {
     "hope": ["night", "clouds"],
     "forgiveness": ["rain", "night"],
@@ -46,8 +38,6 @@ THEME_FOOTAGE = {
 }
 EXTRA_THEME_FOOTAGE = {"mosque": ["mosque"], "lantern": ["lantern"], "candle": ["candle"]}
 
-
-# ---------- plan and scheduling ----------
 
 def read_plan() -> list[dict]:
     with PLAN_CSV.open(encoding="utf-8") as f:
@@ -74,7 +64,6 @@ def last_scheduled_date() -> dt.date | None:
 
 
 def next_slots(n: int) -> list[dt.date]:
-    """The next n free days (one video a day), starting tomorrow and skipping days already scheduled."""
     taken = set()
     for d in list(READY.glob("*")) + list(POSTED.glob("*")):
         try:
@@ -90,19 +79,17 @@ def next_slots(n: int) -> list[dt.date]:
 
 
 def pick_entry(rows: list[dict], used: set[str], day: dt.date | None) -> dict:
-    want_jumuah = day is not None and day.weekday() == 4  # Friday
+    want_jumuah = day is not None and day.weekday() == 4
     for r in rows:
         if r["id"] in used:
             continue
         if (r["kind"] == "jumuah") == want_jumuah:
             return r
-    for r in rows:  # fall back to any unused row
+    for r in rows:
         if r["id"] not in used:
             return r
     raise SystemExit("plan exhausted")
 
-
-# ---------- footage ----------
 
 def approved_clips(theme: str) -> list[Path]:
     themes = THEME_FOOTAGE.get(theme, ["night"])
@@ -121,7 +108,7 @@ def approved_clips(theme: str) -> list[Path]:
     return clips
 
 
-GEN_TINTS = {  # gradient colours (dark) used when no approved stock clip exists
+GEN_TINTS = {
     "hope": ("0x0a1830", "0x34507a"), "forgiveness": ("0x0c1219", "0x2c3a4c"),
     "patience": ("0x12100c", "0x47382a"), "mercy": ("0x0a1e26", "0x2c4d5a"),
     "hereafter": ("0x07080d", "0x262d44"), "gratitude": ("0x17130a", "0x4d4028"),
@@ -130,8 +117,6 @@ GEN_TINTS = {  # gradient colours (dark) used when no approved stock clip exists
 
 
 def generated_bg(theme: str, seconds: float = 40.0) -> Path:
-    """Dark animated gradient with film grain, used when no approved stock clip exists.
-    Not stock footage: see docs/DECISIONS.md."""
     c0, c1 = GEN_TINTS.get(theme, GEN_TINTS["hope"])
     out = WORK / f"gen_{theme}.mp4"
     if not out.exists():
@@ -152,13 +137,10 @@ def pick_clip(entry_id: str, theme: str) -> Path:
 
 
 def concat_line(p: Path) -> str:
-    """One line of an ffmpeg concat list. Bare file name only: apostrophes in the folder path break ffmpeg
-    concat lists, so callers run ffmpeg with cwd set to the list's folder."""
     return "file '" + p.name + "'\n"
 
 
 def make_loop(clip: Path, seconds: float, out: Path) -> Path:
-    """Crop to 9:16, darken 40 %, fade to black at both ends of each pass, and repeat to cover `seconds`."""
     seg = out.with_name(out.stem + "_seg.mp4")
     src_len = min(duration_of(clip), 60.0)
     run([ffmpeg_bin(), "-y", "-v", "error", "-i", str(clip), "-an", "-t", f"{src_len:.3f}",
@@ -175,19 +157,15 @@ def make_loop(clip: Path, seconds: float, out: Path) -> Path:
     return out
 
 
-# ---------- audio ----------
-
 def build_audio(files: list[Path], total: float, out: Path) -> Path:
-    """Concatenate per-ayah files, loudness-normalise to about -14 LUFS, pad with silence to `total`."""
     lst = out.with_suffix(".txt")
-    for f in files:  # concat list uses bare names, so copy the ayah files next to it
+    for f in files:
         shutil.copyfile(f, out.parent / f.name)
     lst.write_text("".join(concat_line(f) for f in files), encoding="utf-8")
     raw = out.with_name(out.stem + "_raw.wav")
     run([ffmpeg_bin(), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst.name,
          "-af", "aresample=48000,apad", "-t", f"{total:.3f}", "-c:a", "pcm_s16le", raw.name],
         cwd=str(out.parent))
-    # two-pass loudnorm: measure first, then apply the measured values linearly (accurate on short clips)
     p = subprocess.run([ffmpeg_bin(), "-hide_banner", "-nostats", "-i", raw.name, "-af",
                         "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(out.parent))
@@ -199,8 +177,6 @@ def build_audio(files: list[Path], total: float, out: Path) -> Path:
     return out
 
 
-# ---------- composition ----------
-
 def compose(cards: list[Path], starts_ends: list[tuple[float, float]], credit: Path, total: float,
             bg: Path, audio: Path, out: Path) -> None:
     cmd = [ffmpeg_bin(), "-y", "-v", "error", "-i", str(bg), "-i", str(audio)]
@@ -208,7 +184,6 @@ def compose(cards: list[Path], starts_ends: list[tuple[float, float]], credit: P
         cmd += ["-loop", "1", "-framerate", str(FPS), "-i", str(c)]
     cmd += ["-loop", "1", "-framerate", str(FPS), "-i", str(credit)]
     parts = []
-    # Ken Burns slow zoom (1.0 -> ~1.10) on the dark, vignetted background
     parts.append(
         f"[0:v]trim=duration={total:.3f},setpts=PTS-STARTPTS,"
         f"zoompan=z='min(1+0.00011*on,1.1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
@@ -234,15 +209,13 @@ def compose(cards: list[Path], starts_ends: list[tuple[float, float]], credit: P
     run(cmd)
 
 
-# ---------- caption ----------
-
 def build_caption(entry: dict, ayat: list[dict], reciter: dict) -> str:
     ar = " ".join(a["arabic"] for a in ayat)
     en = " ".join(a["english"] for a in ayat)
     s = ayat[0]
     ref = f"{s['ayah']}" if len(ayat) == 1 else f"{s['ayah']}-{ayat[-1]['ayah']}"
     tags = f"#quran #قران_كريم #islamic_video #تلاوة_خاشعة {reciter['hashtag']}"
-    surah_ar = re.sub(r"^سُورَةُ\s*", "", s["surah_name_ar"])  # API name already starts with "سورة"
+    surah_ar = re.sub(r"^سُورَةُ\s*", "", s["surah_name_ar"])
     txt = (f"﴾{ar}﴿\n- - -\n"
            f"سورة {surah_ar} : القارئ {reciter['name_ar']}\n"
            f"{s['surah_name_en']} {s['surah']}:{ref} · {reciter['name']}\n"
@@ -250,7 +223,7 @@ def build_caption(entry: dict, ayat: list[dict], reciter: dict) -> str:
     return txt[:1990]
 
 
-STYLE = {"style": "cinematic", "aspect": "16x9"}  # set from the command line
+STYLE = {"style": "cinematic", "aspect": "16x9"}
 
 
 def make(entry: dict, out_dir: Path, date_label: str) -> Path:
@@ -278,7 +251,6 @@ def make_classic(entry: dict, out_dir: Path, date_label: str) -> Path:
     if total > MAX_DURATION:
         raise SystemExit(f"entry {entry['id']} too long: {total:.1f}s")
 
-    # text timing follows each ayah's real audio length (exact boundaries)
     starts, t = [], 0.0
     for d in durs:
         starts.append((t, t + d))
@@ -304,7 +276,6 @@ def make_classic(entry: dict, out_dir: Path, date_label: str) -> Path:
     video = out_dir / "video.mp4"
     compose(cards, starts, credit, total, bg, audio, video)
 
-    # cover (frame at 1.5 s) and QA frames
     run([ffmpeg_bin(), "-y", "-v", "error", "-ss", "1.5", "-i", str(video), "-frames:v", "1",
          "-q:v", "3", str(out_dir / "cover.jpg")])
     qa = out_dir / "qa_frames"
@@ -358,7 +329,7 @@ def cmd_next() -> None:
 
 def cmd_batch(n: int) -> None:
     rows = read_plan()
-    skipped: set[str] = set()      # rows that failed to build (too long, recording problem): try the next row
+    skipped: set[str] = set()
     for day in next_slots(n):
         while True:
             entry = pick_entry(rows, used_ids() | skipped, day)
@@ -374,12 +345,12 @@ def cmd_batch(n: int) -> None:
 def cmd_entry(entry_id: str, date: str | None = None) -> None:
     rows = read_plan()
     entry = next(r for r in rows if r["id"] == entry_id)
-    if date:  # rebuild a scheduled video in place (same folder name as the batch)
+    if date:
         day = dt.date.fromisoformat(date)
         make(entry, out_dir_for(entry, day), day.isoformat())
     else:
         tag = f"test_{entry['id']}_{entry['surah']}-{entry['ayah_start']}"
-        if STYLE["aspect"] != "16x9" or os.environ.get("QS_BACKGROUND"):   # keep other samples side by side
+        if STYLE["aspect"] != "16x9" or os.environ.get("QS_BACKGROUND"):
             tag += f"_{STYLE['aspect']}_{os.environ.get('QS_BACKGROUND', 'owner')}"
         make(entry, TEST / tag, "test")
 
@@ -392,7 +363,7 @@ def main() -> None:
     ap.add_argument("--date", help="with --entry: rebuild into output/ready/<date>_... instead of output/test")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--style", choices=["cinematic", "classic"], default="cinematic")
-    ap.add_argument("--aspect", choices=["9x16", "16x9"], default="16x9")  # owner approved the landscape owner style on 2026-11-28
+    ap.add_argument("--aspect", choices=["9x16", "16x9"], default="16x9")
     args = ap.parse_args()
     STYLE.update(style=args.style, aspect=args.aspect)
     common.load_env()

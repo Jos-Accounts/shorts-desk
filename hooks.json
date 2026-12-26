@@ -1,5 +1,4 @@
 {
- "_about": "First caption line per passage (key = surah:start-end as in the file name). post.py puts it above the verse. Passages without a line get a general one from _fallback.",
  "_fallback": ["استمع بقلبك قبل أذنك 🤍", "دقيقة مع القرآن تريح قلبك 🤍", "تلاوة خاشعة… أكمل المقطع للنهاية 🤍"],
  "19:4-5": "دعاء زكريا عليه السلام وقد كبر سنه… «ولم أكن بدعائك رب شقيا» 🤍",
  "94:1-6": "لكل من يمر بضيق الآن… «إن مع العسر يسرا» 🤍",

@@ -1,7 +1,5 @@
-/* Shorts Desk on the phone. The page talks straight to GitHub with a key that stays on this device.
-   First half: the same state the PC app builds (desk.py). Second half: the screens. */
 'use strict';
-const REPO=`${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}`;   // this page's own project
+const REPO=`${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}`;
 const API='https://api.github.com',RAW='https://raw.githubusercontent.com';
 const MAKERS={quran:'make-quran.yml',hadith:'make-hadith.yml'},DATA='phone-data.yml',DATA_NAME='Phone app data';
 const BASE=5,MOST=10,TZ='+03:00',MIN=6e4,DAY=864e5;
@@ -9,7 +7,6 @@ const STEPS=['Getting ready','Choosing hadiths and writing the text','Recording 
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
 let key=store.get('desk-key');
 
-/* ---------- GitHub ---------- */
 class Oops extends Error{constructor(t,status){super(t);this.status=status}}
 async function gh(path,{method='GET',body,raw}={}){
   let r;
@@ -26,7 +23,7 @@ async function gh(path,{method='GET',body,raw}={}){
   return raw?r.text():r.status===204?null:r.json().catch(()=>null);
 }
 
-let snap=null;                 // {sha, tree, files: Map path -> {sha,size}}
+let snap=null;
 async function snapshot(){
   const b=await gh('/branches/main'),sha=b.commit.sha,tree=b.commit.commit.tree.sha;
   if(snap?.sha===sha)return snap;
@@ -34,7 +31,7 @@ async function snapshot(){
   if(t.truncated)throw new Oops('The project has too many files to read');
   return snap={sha,tree,files:new Map(t.tree.filter(f=>f.type==='blob').map(f=>[f.path,{sha:f.sha,size:f.size}]))};
 }
-const blobs=new Map();          // file contents never change for the same sha
+const blobs=new Map();
 async function text(s,path){
   const f=s.files.get(path);
   if(!f)return null;
@@ -57,8 +54,7 @@ async function read(s,path,other){
   try{return JSON.parse(t.replace(/^\uFEFF/,''))}catch{return other}
 }
 
-/* ---------- state, same rules as desk.py ---------- */
-const riyadh=(t=Date.now())=>new Date(+t+3*36e5).toISOString();   // read it as Riyadh wall time
+const riyadh=(t=Date.now())=>new Date(+t+3*36e5).toISOString();
 const dayOf=t=>riyadh(t).slice(0,10);
 const plus=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
 const when=(d,time)=>Date.parse(`${d}T${time}:00${TZ}`);
@@ -125,10 +121,10 @@ async function accountState(a,s,posts){
   return {today:state(today),upcoming:future.slice(0,14).map(state).filter(Boolean),left:future.length,last:future.at(-1)||null,post_time:time,platforms:plats,problems};
 }
 
-const asked=(()=>{try{return JSON.parse(store.get('desk-asked'))||{}}catch{return {}}})();   // when a button was pressed, until GitHub lists the run; kept over a reload
+const asked=(()=>{try{return JSON.parse(store.get('desk-asked'))||{}}catch{return {}}})();
 const keepAsked=()=>store.set('desk-asked',JSON.stringify(asked));
 const runOf=r=>({id:r.id,workflowName:r.name,title:r.display_title,status:r.status,conclusion:r.conclusion,createdAt:r.created_at,updatedAt:r.updated_at,url:r.html_url});
-const known={};                 // finished runs do not change
+const known={};
 async function jobOf(r){
   if(known[r.id])return known[r.id];
   const {jobs}=await gh(`/actions/runs/${r.id}/jobs`),job=jobs.find(j=>j.name.startsWith('Make'));
@@ -176,7 +172,6 @@ async function getState(){
   const runs=all.workflow_runs.map(runOf),checking=runs.some(r=>r.workflowName===DATA_NAME&&r.status!=='completed')||Date.now()-(asked.data||0)<2e4;
   const out={months:Object.entries(occasions.asked||{}).filter(([m])=>!occasions.confirmed[m]&&!(asked.month?.[0]===m&&Date.now()-asked.month[1]<3*MIN)).map(([m,x])=>({m,days:x.days})),checks,accounts:{quran,hadith},stats:stats.days,stats_at:stats.at,checked_at:posts?.at||null,runs:runs.slice(0,60),failed:unfixed(runs),
     making:{quran:rest[0],hadith:rest[1]},drafts:{quran:rest[2],hadith:rest[3]},most:MOST,checking};
-  // One automatic check once a post is 30 minutes past its time.
   for(const x of [quran.today,hadith.today]){
     if(!x||checking||!Object.values(x.platforms).includes('unconfirmed'))continue;
     const due=when(x.date,x.time);
@@ -187,7 +182,6 @@ async function getState(){
   return out;
 }
 
-/* ---------- actions ---------- */
 const start=(file,inputs)=>gh(`/actions/workflows/${file}/dispatches`,{method:'POST',body:{ref:'main',inputs}});
 const act={
   async make(a,n){
@@ -202,7 +196,6 @@ const act={
     await gh(`/actions/runs/${m.id}/cancel`,{method:'POST'});
   },
   async check(what){await start(DATA,{what});asked.data=Date.now()},
-  /* Approve: the next free days. Refuse: out of the list. One commit, and only if nothing else changed meanwhile. */
   async decide(a,files,keep,why){
     const base=a==='quran'?'':'hadith/',json=(v,n)=>JSON.stringify(v,null,n)+'\n';
     for(let n=0;;n++){
@@ -222,16 +215,15 @@ const act={
         list.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);
         write(base+'schedule.json',json({...sched,videos:list},a==='quran'?1:2));
       }else{
-        // Voice, Hadith: the text stays, only the recording goes, so the next batch reads the same hadith again.
         const again=a==='hadith'&&why==='voice';
         if(!again)write(`${a}/rejected.json`,json([...await read(s,`${a}/rejected.json`,[]),...(a==='quran'?files:files.map(f=>f.slice(7,-7)))],1));
-        if(why){   // refusals.json: read by quran-make/make.py and maker/hadith.py
+        if(why){
           const said=[...await read(s,'refusals.json',[])],seen=await read(s,'keep-ready.json');
           for(const f of files){
             const name=f.slice(7,-7),meta=a==='hadith'?await read(s,`hadith-render/meta/${name}.json`):null;
             said.push({date:dayOf(),account:a,file:f,reason:why,...(a==='quran'?{clips:waiting.get(f).clips||[]}:{scene:meta?.scene||''})});
             if(again)for(const x of ['mp3','json'])if(s.files.has(`hadith-voice/out/${name}.${x}`))put.push({path:`hadith-voice/out/${name}.${x}`,mode:'100644',type:'blob',sha:null});
-            if(seen?.[a]?.seen)delete seen[a].seen[f];   // the new recording waits its own 24 hours
+            if(seen?.[a]?.seen)delete seen[a].seen[f];
           }
           write('refusals.json',json(said,1));
           if(again&&seen)write('keep-ready.json',json(seen,1));
@@ -246,7 +238,7 @@ const act={
       const who={name:'shorts-desk',email:'372380637+Jos-Accounts@users.noreply.github.com',date:new Date().toISOString()};
       const c=await gh('/git/commits',{method:'POST',body:{message:`${a[0].toUpperCase()+a.slice(1)}: ${keep?'schedule':'refuse'} ${files.length} video${files.length>1?'s':''}`,tree:tree.sha,parents:[s.sha],author:who,committer:who}});
       try{await gh('/git/refs/heads/main',{method:'PATCH',body:{sha:c.sha,force:false}});return}
-      catch(e){if(e.status!==422&&e.status!==409||n>=4)throw e;await new Promise(r=>setTimeout(r,1500))}   // something else was saved first: start over
+      catch(e){if(e.status!==422&&e.status!==409||n>=4)throw e;await new Promise(r=>setTimeout(r,1500))}
     }
   }
 };
@@ -259,7 +251,6 @@ async function testKey(k){
   }catch(e){key=old;throw e}
 }
 
-/* ---------- screens ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const many=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
@@ -314,7 +305,6 @@ function followers(a){
     return `<div><b class="num">${now}</b><span class="soft small">${PLAT[p]} followers${diff?`, ${diff>0?'+':'−'}${Math.abs(diff)} this week`:''}</span></div>`;
   }).join('');
 }
-/* one clear sign on every page: is something being made right now? */
 function live(){
   const on=KEYS.filter(a=>['starting','running'].includes(S.making[a].state));
   if(!on.length)return '<div class="live"><i></i><b>Ready</b><span class="soft">Nothing is being made now</span></div>';
@@ -468,8 +458,6 @@ let film='';
 async function source(a,f,video){
   const fail=()=>{const p=$('#player .cant');if(p&&playing?.f===f)p.hidden=false};
   video.addEventListener('error',fail);
-  // handed over as a real video file, so every phone plays it. Quran: the small copy (phone-data/previews.py), because
-  // GitHub sends the full file as a download and phones refuse that inside a page.
   const path=a==='quran'?null:['hadith/drafts/','hadith/videos/'].map(p=>p+f).find(p=>snap.files.has(p));
   const from=a==='quran'?`${RAW}/${REPO}/previews/${encodeURIComponent(f)}`:path&&`${RAW}/${REPO}/main/${path}?v=${snap.files.get(path).sha.slice(0,8)}`;
   {
@@ -480,13 +468,12 @@ async function source(a,f,video){
       const b=new Blob([await r.arrayBuffer()],{type:'video/mp4'});
       if(playing?.f!==f||!video.isConnected)return;
       film=URL.createObjectURL(b);video.src=film;
-    }catch{if(a==='quran'&&playing?.f===f)video.src=release(f);else fail()}   // no small copy yet: try the full file
+    }catch{if(a==='quran'&&playing?.f===f)video.src=release(f);else fail()}
   }
   video.play?.().catch(()=>{});
 }
 const release=f=>`https://github.com/${REPO}/releases/download/videos/${encodeURIComponent(f)}`;
 function free(){if(film){URL.revokeObjectURL(film);film=''}}
-/* phone-data/checks.json, written by maker/verify.py */
 function checkNote(a,f){
   const c=S.checks?.[f];
   if(!c)return `<p class="small soft">Automatic check: not done yet</p>`;

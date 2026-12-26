@@ -1,10 +1,5 @@
 name: Re-queue with new captions (Quran)
 
-# Removes the qurano_97 posts still waiting in Buffer (due more than 20
-# minutes from now) and queues them again, so they pick up the current
-# captions (hooks.json, config.json "caption_style"), cover frame and post
-# time. Published posts are never touched. Uses the videos already on the
-# Pages site (the daily run keeps the next queue_ahead videos there).
 on:
   workflow_dispatch:
     inputs:

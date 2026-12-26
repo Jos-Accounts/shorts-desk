@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""New hadith videos, step 2: read the scripts aloud with ElevenLabs (same voice and settings as the current videos).
-
-  python maker/voice.py 5     voices for up to 5 scripts that have none yet
-
-Needs ELEVENLABS_API_KEY. A script that already has a voice is never paid for twice.
-"""
 from __future__ import annotations
 
 import base64

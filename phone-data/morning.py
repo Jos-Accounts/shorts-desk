@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""The owner's morning message on Telegram, 09:00 Riyadh: a link to the ideas of the day.
-
-  python phone-data/morning.py wait    sleep until 09:00 when it is less than 75 minutes away
-  python phone-data/morning.py         send it (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT, IDEAS_LINK, and MORNING_NOTE if there is news)
-"""
 import os
 import sys
 import time
@@ -18,7 +13,6 @@ def seconds_left(now: datetime) -> float:
 
 
 def note(now: datetime, text: str) -> str:
-    """News for one morning, from the MORNING_NOTE secret: "YYYY-MM-DD|text". On any other day: nothing."""
     day, _, words = text.partition("|")
     return f"\n\n{words.strip()}" if day.strip() == now.date().isoformat() and words.strip() else ""
 

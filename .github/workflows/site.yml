@@ -1,7 +1,5 @@
 name: Publish phone app
 
-# Puts phone/ online together with this week's videos (Buffer fetches those from the same site).
-# The daily post does the same; this one is only for a new version of the app.
 on:
   workflow_dispatch:
   push:

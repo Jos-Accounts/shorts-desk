@@ -1,12 +1,3 @@
-"""Cinematic style (matches the reference video the owner supplied on 2026-11-21).
-
-- Real filmed scenes (Mixkit library, curated: no faces, nothing inappropriate), a new scene at phrase
-  boundaries, fade through black between scenes, darkened grade + soft vignette, slow push-in.
-- Quran text only, one phrase at a time (split at the pause marks), KFGQPC Uthmanic Hafs font,
-  white with a soft shadow, low on the frame like a film subtitle. Ayah number ornament at ayah end.
-- Phrase timing from Quran.com word-level timestamps for the exact audio file used.
-- Last 2 s: surah, ayah and reciter credit in the same position.
-"""
 from __future__ import annotations
 
 import csv
@@ -28,60 +19,37 @@ from fetch_text import fetch_ayah  # noqa: E402
 LIBRARY = common.ASSETS / "footage" / "library.csv"
 FOOTAGE = common.ASSETS / "footage"
 WORK = CACHE / "work"
-TAIL = 2.5            # silence after the recitation; the credit shows in the last 2 s
-MIN_SCENE = 9.0       # a scene covers whole phrases and lasts at least this long (calm pacing)
-MAX_SCENE = 16.0      # past this, a scene may also end mid-ayah (at a phrase)
-XFADE = 1.0           # slow fade to / from black at each scene cut
-SPEED = 0.7           # footage plays at 70 % speed (frames blended to 30 fps)
-ZOOM = 1.035          # very slow push in / out over the whole scene
-CALM_MAX = 2.9        # library `motion` (mean YDIF) above this is too restless
+TAIL = 2.5
+MIN_SCENE = 9.0
+MAX_SCENE = 16.0
+XFADE = 1.0
+SPEED = 0.7
+ZOOM = 1.035
+CALM_MAX = 2.9
 RESTLESS = re.compile(r"storm|thunder|time.?lapse|scary|spooky|halloween|meteor", re.I)
-DARKEN = 0.72         # brightness multiplier (about 28 % darker) before the vignette
-# Background set. Env QS_BACKGROUND overrides.
-#  "mix"  (owner 2026-11-27): dark, relaxing, full colour. Scenes alternate between dark sea /
-#         night landscapes and rain on a window / candle light; about 1 video in 4 gets one cat scene.
-#  "dark" only clips whose library mood is dark or night.
-#  "all"  the older theme-based mix of every mood.
-#  "owner" (default; owner approved it in 16:9 on 2026-11-28, from their liked reels): only library mood "owner_dark" (real, dark, still
-#         scenes: moon in clouds, lamp in a dark room, mosque at night, ...). Darkened about 25 % with a
-#         vignette, slower footage, long scenes (one per ayah at most) joined by slow cross-fades, and a small
-#         English translation line under the Arabic.
+DARKEN = 0.72
 BACKGROUND = os.environ.get("QS_BACKGROUND", "owner")
 DARK_MOODS = {"dark", "night"}
-DARK_DARKEN = 0.85    # night footage is dark already; darken it less so stars and moonlight stay visible
+DARK_DARKEN = 0.85
 MIX_POOLS = {"sea": {"darksea"}, "cozy": {"rainwindow", "candle"}, "cat": {"cat"}}
-MIX_EXTRA = {"4166": "sea"}   # older "night" clips that are dark water, not plain sky
-MIX_DARKEN = 0.66     # noticeably low brightness, colour and candle warmth kept (saturation not lowered)
-MIX_CAT_EVERY = 4     # about one video in this many gets a cat scene
-MIX_CALM_MAX = 5.0    # rain on glass, bokeh and candle flicker score high on YDIF but look calm
-# 2026-11-30: owner pointed at Instagram @arabian_36 as the background look they want: real night
-# weather at ground level (rain under street lamps, orange fog, dark clouds over city lights, dusk
-# tree silhouettes). Those clips are library mood "arabian_night"; the older moon/mosque "owner_dark"
-# pool stays in the library for already-posted videos. QS_OWNER_MOOD=owner_dark brings it back.
+MIX_EXTRA = {"4166": "sea"}
+MIX_DARKEN = 0.66
+MIX_CAT_EVERY = 4
+MIX_CALM_MAX = 5.0
 OWNER_MOOD = os.environ.get("QS_OWNER_MOOD", "arabian_night")
-OWNER_DARKEN = 0.8   # 0.75 crushed the lower frame a little; 0.8 keeps the night look
-OWNER_SPEED = 0.6     # footage at 60 % speed (slower still if the clip would otherwise have to loop)
+OWNER_DARKEN = 0.8
+OWNER_SPEED = 0.6
 OWNER_MIN_SCENE = 14.0
 OWNER_MAX_SCENE = 30.0
-OWNER_XFADE = 2.0     # slow cross-fade between scenes (no dip to black)
-# Cross-fade curve (xfade progress P runs 1 -> 0). A plain linear fade left the old scene (a bright moon)
-# as a ghost over the new one for most of the 2 s. Here the old scene is gone after 60 % of the fade while
-# the new one comes in faster, so the two overlap only briefly (a slight dimming, no dip to black).
-# Chroma planes (PLANE > 0) are mixed around their neutral 128 so the dimming never tints the picture.
+OWNER_XFADE = 2.0
 _WA = "pow(clip((P-0.4)/0.6,0,1),1.5)"
 _WB = "pow(clip((1-P)/0.75,0,1),0.7)"
 XFADE_EXPR = f"if(PLANE,128+(A-128)*{_WA}+(B-128)*{_WB},A*{_WA}+B*{_WB})"
-# Test-only overrides (for QA samples; unset in normal runs):
-#  QS_DARKEN=0.88            brightness multiplier instead of the background's default
-#  QS_MAX_SCENE=12           cut long passages into more scenes
-#  QS_SCENES=4166@9,4102@2@0.7@5000,..  force the clip per scene: Mixkit id or file path,
-#            then optional @source-offset s, @crop x position 0..1 (0.5 = centre), @colour temperature K
 ENV_DARKEN = os.environ.get("QS_DARKEN")
-FIRST_FADE_IN = 0.4   # the first second decides if people keep watching: start almost at once
+FIRST_FADE_IN = 0.4
 
 ASPECTS = {"9x16": (1080, 1920), "16x9": (1920, 1080)}
 
-# plan theme -> preferred library moods (falls back to every clip)
 THEME_MOODS = {
     "hope": ["sunrise", "golden", "sky"], "forgiveness": ["rain", "night", "water"],
     "patience": ["desert", "golden", "mountain"], "mercy": ["water", "sky", "golden"],
@@ -96,7 +64,6 @@ def calm_max(r: dict) -> float:
 
 
 def clip_file(clip_id: str) -> Path:
-    """Library id -> file: Mixkit ids are bare numbers (mixkit_<id>.mp4); others (pexels_<id>) are the file stem."""
     return FOOTAGE / (f"mixkit_{clip_id}.mp4" if clip_id.isdigit() else f"{clip_id}.mp4")
 
 
@@ -110,7 +77,6 @@ def library() -> list[dict]:
 
 
 def pick_mix(rows: list[dict], entry_id: str, n: int) -> list[Path] | None:
-    """Alternate sea / cozy (rain window, candle) scenes; maybe one cat scene. None if a pool is empty."""
     pools = {k: [r for r in rows if r["mood"] in moods or MIX_EXTRA.get(r["id"]) == k]
              for k, moods in MIX_POOLS.items()}
     if not pools["sea"] or not pools["cozy"]:
@@ -121,7 +87,7 @@ def pick_mix(rows: list[dict], entry_id: str, n: int) -> list[Path] | None:
     first = ("sea", "cozy")[seed % 2]
     kinds = [first if i % 2 == 0 else ("cozy" if first == "sea" else "sea") for i in range(n)]
     if pools["cat"] and n >= 2 and (seed >> 8) % MIX_CAT_EVERY == 0:
-        kinds[1 + (seed >> 16) % (n - 1)] = "cat"   # never the opening scene
+        kinds[1 + (seed >> 16) % (n - 1)] = "cat"
     used = {k: 0 for k in pools}
     out = []
     for k in kinds:
@@ -146,7 +112,6 @@ def forced_scenes(n: int) -> list[tuple[Path, dict]] | None:
 
 
 def pick_owner(rows: list[dict], entry_id: str, n: int) -> list[Path]:
-    """Owner style: different owner_dark clips in a fixed order per plan row."""
     pool = [r for r in rows if r["mood"] == OWNER_MOOD]
     if not pool:
         raise SystemExit(f"no '{OWNER_MOOD}' clips in assets/footage/library.csv")
@@ -158,7 +123,7 @@ def pick_scenes(entry_id: str, theme: str, n: int) -> list[Path]:
     rows = library()
     if BACKGROUND == "owner":
         return pick_owner(rows, entry_id, n)
-    rows = [r for r in rows if r["mood"] != OWNER_MOOD]   # owner clips only in owner mode
+    rows = [r for r in rows if r["mood"] != OWNER_MOOD]
     if BACKGROUND == "mix":
         picked = pick_mix(rows, entry_id, n)
         if picked:
@@ -180,12 +145,11 @@ def pick_scenes(entry_id: str, theme: str, n: int) -> list[Path]:
 def scene_clip(src: Path, seconds: float, out: Path, w: int, h: int, zoom_in: bool,
                fade_in: float, fade_out: float, seed: int, offset: float | None = None,
                xpos: float | None = None, temp: float | None = None) -> Path:
-    """Crop to the frame, grade darker, slow push (smooth per-frame scale), fade from/to black."""
     src_len = duration_of(src)
     speed = SPEED
-    if BACKGROUND == "owner":   # slow, and never loop (a loop is a visible jump)
+    if BACKGROUND == "owner":
         speed = max(0.35, min(OWNER_SPEED, (src_len - 0.6) / seconds))
-    need = seconds * speed                      # source seconds consumed at slowed speed
+    need = seconds * speed
     usable = max(0.0, src_len - need - 0.5)
     if offset is None:
         offset = 0.5 + (seed % 1000) / 1000 * usable if usable > 0 else 0.0
@@ -214,22 +178,19 @@ def scene_clip(src: Path, seconds: float, out: Path, w: int, h: int, zoom_in: bo
 
 
 def text_shade(out: Path, w: int, h: int, layout: str | None = None) -> Path:
-    """Soft dark band behind the text (bottom of the frame), so bright footage never fights the letters."""
     from PIL import Image
     cy = render.phrase_layout(w, h, layout)["cy"]
-    top, peak = cy - int(h * 0.22), 120          # band starts well above the text and darkens downwards
+    top, peak = cy - int(h * 0.22), 120
     col = Image.new("RGBA", (1, h), (0, 0, 0, 0))
     for y in range(max(0, top), h):
         x = min(1.0, (y - top) / max(1, cy - top))
-        col.putpixel((0, y), (0, 0, 0, int(peak * x * x * (3 - 2 * x))))  # smoothstep to the text line
+        col.putpixel((0, y), (0, 0, 0, int(peak * x * x * (3 - 2 * x))))
     col.resize((w, h), Image.NEAREST).save(out)
     return out
 
 
 def build_timeline(ayat_words: list[list[str]], segs: list[list[tuple[int, int, int]]],
                    durs: list[float], max_chars: int) -> list[dict]:
-    """Phrases with start/end in seconds on the video timeline. Each phrase shows from the start of its
-    first word until the next phrase starts (the last one until the recitation ends)."""
     out, t0 = [], 0.0
     for ai, (words, sg, d) in enumerate(zip(ayat_words, segs, durs)):
         starts = {pos: s / 1000 for pos, s, _ in sg}
@@ -237,12 +198,11 @@ def build_timeline(ayat_words: list[list[str]], segs: list[list[tuple[int, int, 
         gaps = [max(0.0, starts.get(i + 2, 0) - ends.get(i + 1, 0)) if (i + 2) in starts and (i + 1) in ends else 0.0
                 for i in range(len(words))]
         for a, b in quran_com.phrases(words, max_chars, gaps):
-            # word positions are 1-based; fall back to a proportional position if a word has no timing
             st = starts.get(a + 1)
             timed = st is not None
             if st is None:
                 st = d * a / len(words)
-            text = " ".join(words[a:b]).replace("۞ ", "").replace("۞ ", "")  # hizb marker: not shown
+            text = " ".join(words[a:b]).replace("۞ ", "").replace("۞ ", "")
             out.append({"ayah_index": ai, "words": (a, b), "text": text,
                         "start": t0 + st, "timed": timed})
         t0 += d
@@ -255,8 +215,6 @@ def build_timeline(ayat_words: list[list[str]], segs: list[list[tuple[int, int, 
 
 
 def group_scenes(phrases: list[dict], total: float) -> list[tuple[float, float]]:
-    """Few, long scenes: cut where a new ayah starts (at least MIN_SCENE after the last cut); inside a
-    long ayah, cut at a phrase only once the scene has run MAX_SCENE."""
     min_scene, max_scene = (OWNER_MIN_SCENE, OWNER_MAX_SCENE) if BACKGROUND == "owner" else (MIN_SCENE, MAX_SCENE)
     max_scene = float(os.environ.get("QS_MAX_SCENE", max_scene))
     cuts = [0.0]
@@ -268,20 +226,20 @@ def group_scenes(phrases: list[dict], total: float) -> list[tuple[float, float]]
     if total - cuts[-1] < min_scene and len(cuts) > 1:
         cuts.pop()
     cuts.append(total)
-    cuts = [round(c * FPS) / FPS for c in cuts]   # whole frames, so concatenated scenes do not drift
+    cuts = [round(c * FPS) / FPS for c in cuts]
     return list(zip(cuts[:-1], cuts[1:]))
 
 
 def make(entry: dict, out_dir: Path, date_label: str, aspect: str = "16x9") -> Path:
-    from make_video import build_audio, build_caption  # shared helpers (loudnorm, caption format)
+    from make_video import build_audio, build_caption
     w, h = ASPECTS[aspect]
     surah, a1 = int(entry["surah"]), int(entry["ayah_start"])
     a2 = int(entry["ayah_end"] or a1)
     rkey = entry["reciter"]
     reciter = dict(RECITERS[rkey])
 
-    ayat = [fetch_ayah(surah, a) for a in range(a1, a2 + 1)]          # alquran.cloud: caption + check
-    qpc = [quran_com.qpc_text(surah, a) for a in range(a1, a2 + 1)]    # quran.com: on-screen text
+    ayat = [fetch_ayah(surah, a) for a in range(a1, a2 + 1)]
+    qpc = [quran_com.qpc_text(surah, a) for a in range(a1, a2 + 1)]
     rec = [quran_com.recitation(rkey, surah, a) for a in range(a1, a2 + 1)]
     audio_files = [quran_com.fetch_audio(rkey, surah, a) for a in range(a1, a2 + 1)]
     durs = [duration_of(f) for f in audio_files]
@@ -295,9 +253,9 @@ def make(entry: dict, out_dir: Path, date_label: str, aspect: str = "16x9") -> P
         n_timed = max((p for p, _, _ in sg), default=0)
         if sg and n_timed != len(ws):
             print(f"warning: {len(ws)} words but {n_timed} timed words; untimed words use proportional timing")
-    max_chars = 30 if h > w else 40   # base letters per phrase before a long phrase is split
+    max_chars = 30 if h > w else 40
     if BACKGROUND == "owner" and w > h:
-        max_chars = 80   # the 16:9 line has room: whole short ayat on one line (no "eleven" cut in two)
+        max_chars = 80
     phrases = build_timeline(words, [s for _, s, _ in rec], durs, max_chars)
 
     tag = f"{entry['id']}_{surah}-{a1}-{a2}_{aspect}"
@@ -317,7 +275,6 @@ def make(entry: dict, out_dir: Path, date_label: str, aspect: str = "16x9") -> P
                                        f"{ayat[0]['surah_name_en']} {surah}:{ref}  ·  {reciter['name']}",
                                        work / "credit.png", w, h, layout=lay)
 
-    # scenes
     spans = group_scenes(phrases, total)
     forced = forced_scenes(len(spans))
     clips = [c for c, _ in forced] if forced else pick_scenes(entry["id"], entry["theme"], len(spans))
@@ -329,12 +286,11 @@ def make(entry: dict, out_dir: Path, date_label: str, aspect: str = "16x9") -> P
     for i, ((s, e), clip) in enumerate(zip(spans, clips)):
         fin = FIRST_FADE_IN if i == 0 else (0.0 if owner else XFADE)
         fout = 0.8 if i == last else (0.0 if owner else XFADE)
-        extra = OWNER_XFADE if owner and i < last else 0.0   # overlap that the cross-fade eats
+        extra = OWNER_XFADE if owner and i < last else 0.0
         seg_files.append(scene_clip(clip, e - s + extra, work / f"scene_{i:02d}.mp4", w, h, zoom_in=(i % 2 == 0),
                                     fade_in=fin, fade_out=fout, seed=seed >> (i * 8), **opts[i]))
     bg = work / "bg.mp4"
     if owner and len(seg_files) > 1:
-        # scene i+1 fades in over the first OWNER_XFADE s after its cut, over scene i's extra tail
         ins, parts, cur = [], [], "0:v"
         for f in seg_files:
             ins += ["-i", f.name]
@@ -353,10 +309,8 @@ def make(entry: dict, out_dir: Path, date_label: str, aspect: str = "16x9") -> P
 
     audio = build_audio(audio_files, total, work / "audio.wav")
 
-    # overlay phrases + credit
     cmd = [ffmpeg_bin(), "-y", "-v", "error", "-i", str(bg), "-i", str(audio)]
     shade = text_shade(work / "shade.png", w, h, lay)
-    # English line: one card per ayah, on screen from the ayah's first phrase to its last phrase's end
     en_windows = []
     for ai in range(len(english)):
         ps = [p for p in phrases if p["ayah_index"] == ai]

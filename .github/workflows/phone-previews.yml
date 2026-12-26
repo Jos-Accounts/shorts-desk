@@ -1,6 +1,5 @@
 name: Phone previews
 
-# Small copies of the Quran videos for the phone app, on the branch `previews` (see phone-data/previews.py).
 on:
   schedule:
     - cron: "7 19 * * *"
@@ -31,7 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p /tmp/previews
-          if [ -n "$(git ls-remote origin refs/heads/previews)" ]; then   # an error here must stop the run, not wipe the copies
+          if [ -n "$(git ls-remote origin refs/heads/previews)" ]; then
             git fetch -q --depth 1 origin previews && git archive FETCH_HEAD | tar -x -C /tmp/previews
           fi
       - name: Make the missing copies

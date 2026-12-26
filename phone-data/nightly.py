@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""The owner's evening message on Telegram: did today's videos go out, how many are left, what needs them.
-
-  python phone-data/nightly.py --show     print it
-  python phone-data/nightly.py            send it (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT)
-"""
 import json
 import os
 import re
@@ -91,7 +86,6 @@ def message(root: Path, now: datetime, failed: list[str]) -> str:
 
 
 def failed_today(now: datetime) -> list[str]:
-    """Makers whose last run of today failed."""
     if not os.environ.get("GH_REPO"):
         return []
     out = []
@@ -114,7 +108,7 @@ def send(text: str) -> None:
     try:
         urllib.request.urlopen(req, timeout=60).read()
         print("sent")
-    except urllib.error.HTTPError as exc:   # never print the address: the key is part of it
+    except urllib.error.HTTPError as exc:
         raise SystemExit(f"::error::Telegram did not accept the message ({exc.code}).") from None
     except urllib.error.URLError:
         raise SystemExit("::error::Telegram could not be reached.") from None

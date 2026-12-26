@@ -1,8 +1,5 @@
 name: Haditho_97 re-queue (all platforms)
 
-# Removes every Haditho_97 post still waiting in Buffer (Instagram, TikTok and
-# any other connected channel, due more than 20 minutes from now) and queues
-# the days again from hadith/schedule.json. Published posts are not touched.
 on:
   workflow_dispatch:
     inputs:

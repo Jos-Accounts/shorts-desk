@@ -1,9 +1,8 @@
 name: Evening message
 
-# One Telegram message to the owner every evening, about 22:00 Riyadh, from their own bot (phone-data/nightly.py).
 on:
   schedule:
-    - cron: "53 18 * * *"   # 21:53 Riyadh: the Quran post is at 21:00, and GitHub often starts some minutes late
+    - cron: "53 18 * * *"
   workflow_dispatch:
 
 permissions:

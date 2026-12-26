@@ -1,9 +1,3 @@
-"""Data the phone app cannot get by itself: pictures, follower numbers and which posts went out.
-
-  python phone-data/update.py pictures|posts|all
-
-Changes nothing in Buffer: the Quran queue is only listed, the Hadith check is a dry run.
-"""
 from __future__ import annotations
 
 import json
@@ -48,7 +42,6 @@ def now() -> str:
 
 
 def pictures() -> None:
-    """One small picture for every video the app can show; the others go."""
     since = (datetime.now(TZ) - timedelta(days=1)).date().isoformat()
     wanted = {}
     for base in (ROOT, ROOT / "hadith"):
@@ -79,7 +72,6 @@ def pictures() -> None:
 
 
 def posts() -> bool:
-    """What Buffer still holds (Quran) and the links of the posts that went out (Hadith)."""
     ok = True
     data = read(HERE / "posts.json", {"links": {}})
     env = {k: v for k, v in os.environ.items() if not k.startswith("BUFFER_API_KEY")}
@@ -97,7 +89,7 @@ def posts() -> bool:
     r = subprocess.run([sys.executable, "hadith_health.py"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
                        env={**env, "BUFFER_API_KEY": os.environ.get("BUFFER_API_KEY_HADITH", ""), "ACCOUNT": "hadith", "DRY_RUN": "1"})
     if before is not None:
-        health.write_bytes(before)   # the daily check keeps its own result
+        health.write_bytes(before)
     if "videos_left" in r.stdout:
         links = {"instagram": {}, "tiktok": {}}
         for line in r.stdout.splitlines():
@@ -120,7 +112,6 @@ def number(text: str) -> int:
 
 
 def followers() -> None:
-    """Public profile numbers. A platform may refuse GitHub's machines; then the last known number stays."""
     from playwright.sync_api import sync_playwright
 
     out: dict = {}

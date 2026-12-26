@@ -1,4 +1,3 @@
-"""Plays 60 days in a copy with pretend videos. Nothing is posted.   python maker/test_keep_ready.py"""
 import json
 import tempfile
 from datetime import datetime, timedelta
@@ -33,10 +32,9 @@ START = datetime(2027, 1, 1, 22, 47, tzinfo=k.TZ)
 
 
 def play(ready, days=60, fails=lambda day, a, tries: False, act=lambda r, day: None):
-    """Checks at 09:17, 22:47 and 23:47 and after every new video, which is there 12 minutes later."""
     r, n, low, made, auto = world(ready), 0, {"quran": 99, "hadith": 99}, {"quran": {}, "hadith": {}}, []
     for day in range(days):
-        for a in low:            # the lowest moment: just after today's video went out
+        for a in low:
             low[a] = min(low[a], k.ready(r, a, START.replace(hour=21, minute=1) + timedelta(days=day)))
         for hour, minute in ((22, 47), (23, 47), (33, 17)):
             now = START.replace(hour=0, minute=0) + timedelta(days=day, hours=hour, minutes=minute)
@@ -68,14 +66,14 @@ def play(ready, days=60, fails=lambda day, a, tries: False, act=lambda r, day: N
 low, made, auto, r = play(12)
 assert low == {"quran": 5, "hadith": 5}, low
 assert not made["hadith"].get("2027-01-01") and auto
-low, *_ = play(12, fails=lambda day, a, t: t == 1)          # the first try of every day fails
+low, *_ = play(12, fails=lambda day, a, t: t == 1)
 assert min(low.values()) >= 5, low
-low, *_ = play(2)                                            # starts too low: climbs back
+low, *_ = play(2)
 s = k.ready(_[-1], "hadith", START + timedelta(days=59))
 assert s >= 5, s
 
 
-def refuse(r, day):                                          # the owner refuses one video a week
+def refuse(r, day):
     f = r / "quran/drafts.json"
     if day % 7 == 3 and k.read(f, []):
         k.write(f, k.read(f, [])[1:], 1)
@@ -84,12 +82,12 @@ def refuse(r, day):                                          # the owner refuses
 low, *_ = play(12, act=refuse)
 assert low["quran"] >= 4, low
 print("one refused a week, lowest:", low["quran"])
-r = world(9)                                                 # more than 5 ready: never without the owner
+r = world(9)
 new_video(r, "quran", 1), new_video(r, "hadith", 1)
 for h in range(0, 60, 6):
     said, make = k.check(r, START + timedelta(hours=h), set())
     assert not make and not any("approved" in x for x in said), said
-r = world(5)                                                 # exactly 5: only after 24 hours
+r = world(5)
 new_video(r, "hadith", 1), new_video(r, "quran", 1)
 k.check(r, START, set())
 assert not any("approved" in x for x in k.check(r, START + timedelta(hours=12), set())[0][:1]) and k.waiting(r, "hadith")

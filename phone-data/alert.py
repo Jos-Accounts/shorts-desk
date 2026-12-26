@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-"""A Telegram message at once when a post did not go out. Silent when all is well.
-
-  python phone-data/alert.py wait            sleep until 10 minutes after the next post time, if one is near
-  python phone-data/alert.py check quran     ask Buffer about the posts of the last day (BUFFER_API_KEY)
-  python phone-data/alert.py check quran --show    print instead of sending, remember nothing
-
-GitHub often starts scheduled jobs late, so alert.yml starts early and waits here for the right moment.
-Each missing post is reported once; alerts.json remembers which.
+"""Usage:
+  python phone-data/alert.py wait
+  python phone-data/alert.py check quran
+  python phone-data/alert.py check quran --show
 """
 from __future__ import annotations
 
@@ -18,9 +14,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TZ = timezone(timedelta(hours=3))   # Riyadh
+TZ = timezone(timedelta(hours=3))
 STATE = ROOT / "alerts.json"
-FIRST, SURE = timedelta(minutes=10), timedelta(minutes=25)   # Buffer needs some minutes; after 25 a waiting post is stuck
+FIRST, SURE = timedelta(minutes=10), timedelta(minutes=25)
 NAMES = {"quran": "القرآن", "hadith": "الحديث"}
 PLATFORMS = {"instagram": "إنستغرام", "tiktok": "تيك توك", "youtube": "يوتيوب", "facebook": "فيسبوك"}
 
@@ -47,7 +43,6 @@ def post_times(now: datetime) -> list[datetime]:
 
 
 def wait(now: datetime) -> float:
-    """Seconds until the next post can be checked; 0 when none is that near."""
     for due in post_times(now):
         if timedelta(0) < due + FIRST - now < timedelta(minutes=75):
             return (due + FIRST - now).total_seconds()
@@ -55,7 +50,6 @@ def wait(now: datetime) -> float:
 
 
 def due_posts(account: str, now: datetime) -> list[dict]:
-    """Everything handed to Buffer whose time was in the last 24 hours."""
     records = [("فيديو", r) for r in read(base(account) / "posted.json", {}).values()]
     if account == "quran":
         records += [("ستوري", r) for r in read(ROOT / "quran" / "stories.json", {}).get("posted", {}).values()]
@@ -72,7 +66,6 @@ def due_posts(account: str, now: datetime) -> list[dict]:
 
 
 def verdict(item: dict, found: dict | None, now: datetime) -> str | None:
-    """Why this post is missing, or None when it went out or it is too early to say."""
     status = (found or {}).get("status")
     if status == "sent":
         return None
@@ -86,7 +79,6 @@ def verdict(item: dict, found: dict | None, now: datetime) -> str | None:
 
 
 def never_sent(account: str, now: datetime) -> list[tuple[str, str]]:
-    """Today's post time passed and nothing was handed to Buffer for it. Returns (key, words)."""
     out, today = [], now.date().isoformat()
     def has(records):
         return any(isinstance(r, dict) and r.get("due", "") and datetime.fromisoformat(r["due"]).astimezone(TZ).date() == now.date()
@@ -114,7 +106,7 @@ def ask_buffer(account: str, platforms: set[str]) -> dict[str, dict]:
     found = {}
     for p in platforms:
         found.update({x["id"]: x for x in hadith_health.buffer_posts(p)[1]})
-    if hadith_health.problems:   # half an answer would raise false alarms
+    if hadith_health.problems:
         raise SystemExit("::error::" + "; ".join(hadith_health.problems))
     return found
 

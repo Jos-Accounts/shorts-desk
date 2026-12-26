@@ -1,10 +1,5 @@
 name: Haditho_97 daily health check
 
-# After each 6 PM Riyadh post: checks that the post went out, that the Buffer
-# queue is full (no gaps or duplicates), that every remaining day has its video
-# and caption, and that the Buffer workflow is healthy. Fixes what it safely
-# can (re-queues missing posts, removes duplicates, retries a failed post once)
-# and writes the result to hadith/health.json.
 on:
   schedule:
     - cron: "37 15 * * *"

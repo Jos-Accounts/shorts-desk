@@ -1,11 +1,9 @@
 name: Phone app data
 
-# Pictures, follower numbers and "did it go out" for the phone app (phone/).
-# Reads Buffer, never changes it. Saves into phone-data/.
 on:
   schedule:
-    - cron: "43 15 * * *"   # 18:43 Riyadh, after the Hadith post
-    - cron: "47 18 * * *"   # 21:47 Riyadh, after the Quran post
+    - cron: "43 15 * * *"
+    - cron: "47 18 * * *"
   workflow_run:
     workflows: ["Make Quran videos", "Make Hadith videos"]
     types: [completed]
@@ -44,7 +42,7 @@ jobs:
       - name: Tools
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          if [ "$ASKED" = all ]; then timeout 90 pip install -q playwright; fi   # uses the Chrome that is already on the machine
+          if [ "$ASKED" = all ]; then timeout 90 pip install -q playwright; fi
       - name: Update
         run: python phone-data/update.py "$ASKED"
       - name: Check text, picture and sound

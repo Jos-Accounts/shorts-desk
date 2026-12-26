@@ -1,8 +1,5 @@
 name: Missing post alert
 
-# A Telegram message at once when a post did not go out (phone-data/alert.py). Silent when all is well.
-# Posts: Hadith 18:00, Quran 21:00, story Thursday 20:00 Riyadh. The first run of each pair starts early and waits
-# for the post time, because GitHub starts jobs late; the second is there for when GitHub drops the first.
 on:
   schedule:
     - cron: "11 14 * * *"

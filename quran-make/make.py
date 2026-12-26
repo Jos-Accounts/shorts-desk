@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
-"""New Quran videos on GitHub, in the same style as the ones already posted.
-
-  python quran-make/make.py ideas 5     choose 5 passages  -> quran-make/queue.json
-  python quran-make/make.py footage     find background clips for them
-  python quran-make/make.py render      recitation, text, video, checks
-  python quran-make/make.py upload      videos to the release, details to quran/drafts.json
-
-Passages: first the rows left in content/plan.csv, then new ones chosen from the whole
-Quran. Verse text and translation always come from the Quran APIs, never from the model.
-Recitation: Al-Minshawi, per-verse files with word timings from Quran.com.
-Backgrounds: the approved night-weather clips plus one new free Mixkit clip per video,
-taken only if it is dark, calm and shows no people.
+"""Usage:
+  python quran-make/make.py ideas 5
+  python quran-make/make.py footage
+  python quran-make/make.py render
+  python quran-make/make.py upload
 """
 from __future__ import annotations
 
@@ -47,7 +40,7 @@ DRAFTS = ROOT / "quran" / "drafts.json"
 COVERS = ROOT / "quran" / "covers"
 RELEASE = "videos"
 RECITER = "minshawi"
-LONGEST = 52.0   # seconds of recitation that still fit in a 60-second video
+LONGEST = 52.0
 SHORTEST = 9.0
 THEMES = ["hope", "forgiveness", "patience", "mercy", "hereafter", "gratitude", "trust"]
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"}
@@ -59,7 +52,7 @@ SKIP = re.compile(r"\b(kill|fight|fought|slay|battle|war|punish\w*|torment|Hell\
 TOUCH = re.compile(r"merciful|mercy|forgiv|guid(?:e|ance)|patien|trust|rel(?:y|ied) upon|grateful|gratitude|Paradise|gardens?|heavens and the earth|"
                    r"peace|light|remember|remembrance|hope|near|suppl|sufficient|ease|relief|provi|bless|love|prais|exalted|repent|good deed|"
                    r"righteous|with (?:you|us|them)|never forsake|reward", re.I)
-MOODS = {  # footage search words on Mixkit, all in the look of the current videos
+MOODS = {
     "rain": ["rain", "storm-clouds"], "night": ["night-sky", "night"], "moon": ["moon"], "fog": ["fog", "mist"],
     "clouds": ["clouds", "dark-clouds"], "stars": ["stars"], "sea": ["ocean", "sea"], "dusk": ["sunset", "dusk"],
     "mountains": ["mountain"], "trees": ["forest", "tree"], "desert": ["desert"],
@@ -70,7 +63,6 @@ PEOPLE = re.compile(r"\b(man|men|woman|women|girls?|boys?|people|person|couple|f
                     r"fireworks|drone|plane|car|cars|traffic|astronaut|alien)\b", re.I)
 
 
-# ---------------------------------------------------------------- helpers
 def read_json(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
@@ -86,10 +78,9 @@ def ref_of(e: dict) -> str:
 
 
 def used_verses() -> set[tuple[int, int]]:
-    """Every verse in a video that is scheduled, posted, waiting for approval or refused."""
     files = [e["file"] for e in read_json(ROOT / "schedule.json", {"videos": []})["videos"]]
     files += [e["file"] for e in read_json(DRAFTS, [])]
-    files += read_json(ROOT / "quran" / "rejected.json", [])   # refused by the owner
+    files += read_json(ROOT / "quran" / "rejected.json", [])
     files += [r.get("file", "") for r in read_json(ROOT / "posted.json", {}).values()]
     out = set()
     for f in files:
@@ -100,7 +91,6 @@ def used_verses() -> set[tuple[int, int]]:
 
 
 def refused(reason: str) -> list[dict]:
-    """What the owner refused for this reason on the phone page (refusals.json), newest last."""
     return [r for r in read_json(ROOT / "refusals.json", []) if r["account"] == "quran" and r["reason"] == reason]
 
 
@@ -112,7 +102,6 @@ def recitation_seconds(e: dict) -> float:
     return sum(duration_of(quran_com.fetch_audio(RECITER, s, a)) for s, a in sorted(verses(e)))
 
 
-# ---------------------------------------------------------------- 1. passages
 def whole_quran() -> list[dict]:
     for n in range(4):
         r = requests.get("https://api.alquran.cloud/v1/quran/en.sahih", headers=UA, timeout=90)
@@ -123,7 +112,6 @@ def whole_quran() -> list[dict]:
 
 
 def windows(surahs: list[dict], used: set) -> list[dict]:
-    """Random runs of one to four verses that read as complete sentences."""
     out = []
     for _ in range(4000):
         s = random.choice(surahs)
@@ -206,7 +194,6 @@ def ideas(count: int, fresh: bool) -> None:
     write_json(QUEUE, chosen)
 
 
-# ---------------------------------------------------------------- 2. footage
 CARD = re.compile(r'data-algolia-analytics-object-id="video-(\d+)".*?overlay-video-title">\s*(.*?)\s*</span>', re.S)
 
 
@@ -232,7 +219,6 @@ def clip_path(clip_id: str) -> Path:
 
 
 def download(row: dict) -> bool:
-    """A library clip by its id: Pexels and Mixkit give the file without an account."""
     out = clip_path(row["id"])
     if out.exists():
         return True
@@ -254,7 +240,6 @@ def download(row: dict) -> bool:
 
 
 def measure(clip: str) -> tuple[float, float]:
-    """(average brightness 0-255, restlessness) of the first seconds, like library.csv `motion`."""
     p = subprocess.run([common.ffmpeg_bin(), "-v", "error", "-ss", "1", "-i", clip, "-t", "6", "-vf",
                         "scale=320:-2,fps=10,signalstats,metadata=print:file=-", "-f", "null", "-"],
                        capture_output=True, text=True, timeout=180)
@@ -264,7 +249,6 @@ def measure(clip: str) -> tuple[float, float]:
 
 
 def looks_right(clip: str) -> bool:
-    """Show three frames to the model and ask what is in them."""
     p = subprocess.run([common.ffmpeg_bin(), "-v", "error", "-i", clip, "-vf", "fps=1/3,scale=448:-2,tile=1x3", "-frames:v", "1",
                         "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True, timeout=180)
     if len(p.stdout) < 2000:
@@ -285,13 +269,11 @@ def verse_text(e: dict) -> str:
 
 
 def free_to_use(clip_id: str) -> bool:
-    """Mixkit mixes free clips with restricted ones in the same lists; only the clip's own page says which."""
     page = web(f"https://mixkit.co/free-stock-video/x-{clip_id}/")
     return page.status_code == 200 and "Stock Video Free License" in page.text and "Restricted License" not in page.text
 
 
 def search_clip(e: dict, known: set[str]) -> dict | None:
-    """One new background clip whose subject suits the verses."""
     ans = llm.ask(f"Quran passage: {verse_text(e)}\n\nWhich two background moods fit these verses best for a calm, dark, cinematic video?",
                   llm.obj(first=llm.one_of(*MOODS), second=llm.one_of(*MOODS)), temperature=0.3)
     tried = 0
@@ -328,7 +310,7 @@ def footage() -> None:
     queue, rows = read_json(QUEUE, []), library()
     known = {r["id"] for r in rows}
     recent = [c for d in read_json(DRAFTS, [])[-4:] for c in d.get("clips", [])]
-    disliked = {c for r in refused("picture") for c in r.get("clips", [])}   # only when nothing else can be downloaded
+    disliked = {c for r in refused("picture") for c in r.get("clips", [])}
     for e in queue:
         clips = []
         new = search_clip(e, known)
@@ -337,7 +319,7 @@ def footage() -> None:
             clips.append(new["id"])
             print(f"found: {new['title']} for {ref_of(e)}", flush=True)
         order = random.sample(rows, len(rows))
-        order.sort(key=lambda r: (r["id"] in disliked, recent.count(r["id"])))   # clips not seen lately come first
+        order.sort(key=lambda r: (r["id"] in disliked, recent.count(r["id"])))
         for r in order:
             if len(clips) == 3:
                 break
@@ -354,7 +336,6 @@ def footage() -> None:
     write_json(QUEUE, queue)
 
 
-# ---------------------------------------------------------------- 3. render and check
 def render() -> None:
     queue = read_json(QUEUE, [])
     today, good = dt.date.today().isoformat(), 0
@@ -381,7 +362,6 @@ def render() -> None:
     print(f"videos ready: {good} of {len(queue)}", flush=True)
 
 
-# ---------------------------------------------------------------- 4. upload
 def upload() -> None:
     drafts, queue = read_json(DRAFTS, []), {ref_of(e): e for e in read_json(QUEUE, [])}
     for d in sorted(READY.glob("*")):

@@ -1,8 +1,3 @@
-"""Fetch per-ayah recitation files (Hafs an Asim) from the everyayah.com CDN.
-
-Per-ayah files keep verse boundaries exact, so on-screen text can be timed to the
-real audio length of each ayah. Files are cached under cache/audio/<reciter folder>/.
-"""
 from __future__ import annotations
 
 import sys

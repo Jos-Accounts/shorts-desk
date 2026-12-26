@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""THE OWNER'S STANDING RULE (2026-12-23): both accounts always have at least 5 videos ready to post.
-
-  python maker/keep_ready.py          approve what has to be approved, print what to make
-
-Checked every day by keep-ready.yml, for Quran and Hadith alike:
-- 5 or fewer ready: a video that has waited 24 hours for the owner is approved without them.
-- More than 5 ready: nothing is ever approved without the owner.
-- Ready and waiting together 6 or fewer: one new video is started. It starts at 6, not below 5, because
-  one is posted every day and the new one may wait 24 hours: started later, the stock would drop to 4.
-- One new video a day. If the maker failed, it is tried once more the same day.
-- When it fell behind (5 or fewer, ready and waiting together, after failures or refusals) it makes 2 a day until
-  the stock is back: one a day would only replace the one that is posted.
-"""
 from __future__ import annotations
 
 import json
@@ -23,9 +10,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TZ = timezone(timedelta(hours=3))   # Riyadh
+TZ = timezone(timedelta(hours=3))
 KEEP, WAIT, TRIES = 5, timedelta(hours=24), 2
-STATE = "keep-ready.json"           # when each waiting video was first seen, and what was started today
+STATE = "keep-ready.json"
 
 
 def read(path: Path, default):
@@ -41,7 +28,6 @@ def base(root: Path, account: str) -> Path:
 
 
 def ready(root: Path, account: str, now: datetime) -> int:
-    """Days still to be posted; today counts until its post time."""
     b = base(root, account)
     hh, mm = map(int, read(b / "config.json", {}).get("post_time", "21:00").split(":"))
     today = now.date().isoformat()
@@ -62,7 +48,6 @@ def waiting(root: Path, account: str) -> dict[str, dict]:
 
 
 def approve(root: Path, account: str, d: dict, now: datetime) -> str:
-    """The same as the Approve button: the next free day."""
     path = base(root, account) / "schedule.json"
     sched = read(path, None)
     taken = {e["date"][:10] for e in sched["videos"] if e.get("kind") != "extra"}
@@ -82,7 +67,6 @@ def approve(root: Path, account: str, d: dict, now: datetime) -> str:
 
 
 def check(root: Path, now: datetime, busy: set[str]) -> tuple[list[str], dict[str, int]]:
-    """Returns (what was done, how many new videos each account needs now)."""
     state, said, make = read(root / STATE, {}), [], {}
     for account in ("quran", "hadith"):
         mine = state.setdefault(account, {})
@@ -90,9 +74,9 @@ def check(root: Path, now: datetime, busy: set[str]) -> tuple[list[str], dict[st
         today, before = now.date().isoformat(), mine.get("seen", {})
         seen = {f: before.get(f, now.isoformat(timespec="minutes")) for f in drafts}
         if set(seen) - set(before):
-            mine["arrived"] = today      # today's new video is there
+            mine["arrived"] = today
         have = ready(root, account, now)
-        notes = read(root / "phone-data" / "checks.json", {})   # verify.py: what it found wrong waits for the owner
+        notes = read(root / "phone-data" / "checks.json", {})
         for f in sorted(drafts, key=lambda f: seen[f]):
             if have > KEEP or now - datetime.fromisoformat(seen[f]) < WAIT:
                 break

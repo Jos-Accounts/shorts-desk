@@ -1,13 +1,8 @@
-"""Every download in the Quran maker waits and tries again when a website is busy.
-
-Import this before anything that uses requests. Sites answer "429 too many requests" now and
-then; without this one such answer stopped the whole run.
-"""
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-WAIT = 2.0   # seconds; doubles after each try, about four minutes in all
+WAIT = 2.0
 
 
 class Patient(HTTPAdapter):

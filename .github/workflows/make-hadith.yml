@@ -1,9 +1,6 @@
 name: Make Hadith videos
 run-name: Make ${{ inputs.count }} Hadith videos
 
-# Started by the "Make videos" button in Shorts Desk. Does everything: picks new
-# sahih hadiths, writes the text, makes the voice with ElevenLabs and renders.
-# The result waits in hadith/drafts; nothing is posted before it is approved.
 on:
   workflow_dispatch:
     inputs:
@@ -17,7 +14,7 @@ on:
 
 permissions:
   contents: write
-  actions: write   # to start over when GitHub loses the machine
+  actions: write
 
 concurrency:
   group: make-hadith
@@ -76,7 +73,6 @@ jobs:
         if: always()
         run: echo "ended=yes" >> "$GITHUB_OUTPUT"
 
-  # When GitHub loses the machine nothing after that moment runs, so "ended" stays empty.
   again:
     name: Start over
     needs: make

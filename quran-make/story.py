@@ -1,12 +1,6 @@
 #!/usr/bin/env python3
-"""A picture story on the Quran Instagram every Thursday evening (the night of Friday): Surah Al-Kahf and the Friday prayer.
-
-  python quran-make/story.py queue     hand this week's story to Buffer
-
-The pictures in quran/stories take turns, one a week. quran/stories.json holds them, what went out, and
-"approved": nothing is posted until the owner has seen the pictures and it says true.
-TikTok has no stories in Buffer, so this is Instagram only.
-Backgrounds: Redmond Caves (public domain, Wikimedia Commons), Mixkit 4312 and 4148 (free licence).
+"""Usage:
+  python quran-make/story.py queue
 """
 from __future__ import annotations
 
@@ -19,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 STATE = ROOT / "quran" / "stories.json"
-TZ = timezone(timedelta(hours=3))   # Riyadh
+TZ = timezone(timedelta(hours=3))
 THURSDAY = 3
 
 

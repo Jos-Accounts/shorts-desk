@@ -1,4 +1,3 @@
-"""Small wrapper around an open model served by Ollama on the same machine (no account, no key)."""
 from __future__ import annotations
 
 import json
@@ -11,7 +10,6 @@ URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat"
 
 
 def ask(prompt: str, schema: dict, temperature: float = 0.6, images: list[str] | None = None, tries: int = 3) -> dict:
-    """One question, one JSON answer that follows `schema`."""
     msg = {"role": "user", "content": prompt}
     if images:
         msg["images"] = images

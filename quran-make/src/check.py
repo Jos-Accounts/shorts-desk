@@ -1,7 +1,3 @@
-"""Re-verify finished videos: text vs API cache, Arabic in caption, audio/text sync, loudness, file spec.
-
-  python src/make_video.py --check
-"""
 from __future__ import annotations
 
 import csv
@@ -61,7 +57,6 @@ def check_video(d: Path) -> list[str]:
     src_path = d / "source.json"
     if src_path.exists():
         src = json.loads(src_path.read_text(encoding="utf-8"))
-        # text: stored texts must equal the cached raw API responses
         for t in src["texts"]:
             s, a = src["surah"], t["ayah"]
             for ed, key in (("quran-uthmani", "arabic"), ("en.sahih", "english")):
@@ -79,7 +74,6 @@ def check_video(d: Path) -> list[str]:
                 problems.append(f"caption missing Arabic of ayah {t['ayah']}")
         if len(caption) >= 2000:
             problems.append("caption >= 2000 chars")
-        # sync: boundaries from cached per-ayah audio durations
         reciter = src["reciter"]["key"]
         cinematic = src.get("style") == "cinematic"
         if cinematic:
@@ -87,7 +81,6 @@ def check_video(d: Path) -> list[str]:
             for t in src["texts"]:
                 if quran_com.qpc_text(src["surah"], t["ayah"])[0] != t["qpc_hafs"]:
                     problems.append(f"qpc text mismatch {src['surah']}:{t['ayah']}")
-            # phrases must start on a timed word of the same file (word timings from Quran.com)
             for p in src["phrases"]:
                 if not p["word_timed"]:
                     problems.append(f"phrase at {p['start']}s has no word timing")
@@ -103,7 +96,7 @@ def check_video(d: Path) -> list[str]:
             t0 = item["end"]
         if abs(t0 - (dur - 2.5)) > SYNC_TOL and dur > MIN_DURATION:
             problems.append(f"speech end {t0:.2f}s vs video {dur:.2f}s")
-        if abs(float(aus.get("duration", dur)) - dur) > 0.2:  # AAC frame padding trims about 0.1 s
+        if abs(float(aus.get("duration", dur)) - dur) > 0.2:
             problems.append("audio/video duration mismatch")
     return problems
 
@@ -117,7 +110,6 @@ def check_plan() -> list[str]:
             refs.append((int(r["surah"]), a, int(r["id"])))
         if r["reciter"] not in RECITERS:
             problems.append(f"plan row {r['id']}: unknown reciter")
-    # no ayah repeated within any window of 30 consecutive plan rows
     for i in range(len(rows)):
         window = {(s, a) for s, a, rid in refs if i < rid <= i + 30}
         seen = [(s, a) for s, a, rid in refs if i < rid <= i + 30]

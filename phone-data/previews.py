@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Small copies of the Quran videos, so the phone app can play them.
-
-The full files are release files. GitHub sends those as a download (attachment, no video type), and
-phones refuse to play them inside a page. The copies live alone on the branch `previews`, which is
-always one single commit, so the project does not grow. The full files are not touched.
-
-  python phone-data/previews.py <folder with the previews branch>
-"""
 import json
 import os
 import subprocess
@@ -27,7 +19,7 @@ def read(path: Path):
 def main() -> int:
     since = (datetime.now(timezone(timedelta(hours=3))) - timedelta(days=1)).date().isoformat()
     videos = sorted((e for e in read(ROOT / "schedule.json")["videos"] if e["date"][:10] >= since), key=lambda e: e["date"])
-    wanted = [e["file"] for e in read(ROOT / "quran" / "drafts.json") + videos]   # what waits for review comes first
+    wanted = [e["file"] for e in read(ROOT / "quran" / "drafts.json") + videos]
     for old in OUT.glob("*.mp4"):
         if old.name not in wanted:
             old.unlink()

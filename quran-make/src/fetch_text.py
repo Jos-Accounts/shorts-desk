@@ -1,8 +1,3 @@
-"""Fetch Quran text from api.alquran.cloud. Never type verses by hand.
-
-Editions: quran-uthmani (Arabic, Uthmani script) and en.sahih (Saheeh International).
-Each response is cached as raw JSON under cache/text/ and copied into every video's source.json.
-"""
 from __future__ import annotations
 
 import json
@@ -37,8 +32,6 @@ BASMALA_PREFIX = "بِسْمِ"
 
 
 def strip_basmala(surah: int, ayah: int, text: str) -> tuple[str, bool]:
-    """The API's ayah 1 text (except surahs 1 and 9) starts with the Basmala, which is not
-    counted as verse 1 in the standard numbering. Strip the first four words for display only."""
     if surah in (1, 9) or ayah != 1 or not text.startswith(BASMALA_PREFIX):
         return text, False
     words = text.split()
@@ -48,7 +41,6 @@ def strip_basmala(surah: int, ayah: int, text: str) -> tuple[str, bool]:
 
 
 def fetch_ayah(surah: int, ayah: int) -> dict:
-    """Return one ayah with both editions plus the raw responses."""
     ar_raw = _get(surah, ayah, EDITIONS["arabic"])
     en_raw = _get(surah, ayah, EDITIONS["english"])
     ar = ar_raw["data"]
@@ -59,8 +51,8 @@ def fetch_ayah(surah: int, ayah: int) -> dict:
     return {
         "surah": surah,
         "ayah": ayah,
-        "arabic": display_ar,          # what is shown on screen and in the caption
-        "arabic_api": ar["text"],      # exact API text (checked by --check)
+        "arabic": display_ar,
+        "arabic_api": ar["text"],
         "basmala_removed": basmala_removed,
         "english": en["text"],
         "surah_name_ar": ar["surah"]["name"],

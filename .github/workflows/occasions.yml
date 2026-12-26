@@ -1,7 +1,5 @@
 name: Occasion stories
 
-# Picture stories for the religious occasions (quran-make/occasions.py). Runs every two hours, because GitHub drops
-# some scheduled runs. Mostly there is nothing to do. The phone app starts it with the owner's answer about a month.
 on:
   schedule:
     - cron: "23 */2 * * *"

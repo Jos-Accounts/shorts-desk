@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
-"""New hadith videos, step 1: ideas and text. No account or key needed.
-
-  python maker/hadith.py ideas 5     write 5 new entries (script + details)
-  python maker/hadith.py ready       how many entries still wait for a voice or a video
-
-The hadith itself is never written by the text model. It is copied word for word
-from Sahih al-Bukhari or Sahih Muslim (open hadith-api data, same text and numbers
-as sunnah.com). The model only chooses between hadiths and writes the short lines
-around them; every answer is checked here, then by a second question to the model.
+"""Usage:
+  python maker/hadith.py ideas 5
+  python maker/hadith.py ready
 """
 from __future__ import annotations
 
@@ -26,20 +20,19 @@ ROOT = Path(__file__).resolve().parent.parent
 META = ROOT / "hadith-render" / "meta"
 SCRIPTS = ROOT / "hadith-voice" / "batch"
 VOICES = ROOT / "hadith-voice" / "out"
-REJECTED = ROOT / "hadith" / "rejected.json"   # names the owner did not want
-HELD = ROOT / "hadith" / "on-hold.json"        # older texts set aside by the owner: the button makes a new video instead
+REJECTED = ROOT / "hadith" / "rejected.json"
+HELD = ROOT / "hadith" / "on-hold.json"
 API = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{}.min.json"
-BOOKS = {  # chapters about faith, worship, character, kindness, remembrance and the hereafter
+BOOKS = {
     "bukhari": {2, 3, 8, 9, 10, 19, 24, 30, 46, 52, 59, 66, 70, 75, 78, 79, 80, 81},
     "muslim": {1, 2, 5, 6, 12, 13, 39, 45, 47, 48, 49, 53, 55},
 }
 SOURCE = {"bukhari": ("البخاري", "صحيح البخاري", "Sahih al-Bukhari"), "muslim": ("مسلم", "صحيح مسلم", "Sahih Muslim")}
-# Topics that need a scholar's explanation or do not suit a 30-second video for everyone.
 SKIP = re.compile(r"نكاح|زوج|امرأ|نساء|طلاق|حيض|جماع|فرج|قتل|سيف|غزو|جهاد|حرب|خمر|زنى|زنا|سرق|يهود|نصار|كافر|كفر|"
                   r"مشرك|دجال|عذاب|النار|جهنم|لعن|كلب|حمار|بول|غائط|ضراط|فساء|احتلم|جنابة|رقيق|عبدا|أمة|مملوك|حد |"
                   r"رجم|جلد|خنزير|شؤم|طيرة|سحر|شيطان|قريش|الأنصار|خليفة|أمير|الإمام|فتنة|الفتن|يأجوج|منافق|دينار|درهم|"
                   r"صاع|وسق|الذهب|الحرير|إزار|خف|نعل|التثاؤب|يبزق|يبصق|بصاق|نخام|ركعة|ركعتين|الركعة|خداج|قبر|القبر|شعر")
-NARRATORS = {  # plain name in the chain -> how it is written on screen
+NARRATORS = {
     "أبي هريرة": "أبي هريرة رضي الله عنه", "أبو هريرة": "أبي هريرة رضي الله عنه", "أبا هريرة": "أبي هريرة رضي الله عنه",
     "عائشة": "عائشة رضي الله عنها", "أنس": "أنس بن مالك رضي الله عنه", "ابن عمر": "ابن عمر رضي الله عنهما",
     "عبد الله بن عمر": "ابن عمر رضي الله عنهما", "ابن عباس": "ابن عباس رضي الله عنهما",
@@ -58,7 +51,7 @@ NARRATORS = {  # plain name in the chain -> how it is written on screen
     "النواس بن سمعان": "النواس بن سمعان رضي الله عنه", "عياض بن حمار": "عياض بن حمار رضي الله عنه",
     "أبي شريح": "أبي شريح رضي الله عنه", "تميم الداري": "تميم الداري رضي الله عنه",
 }
-SCENES = {  # art from finished videos that shows nothing tied to its own hadith
+SCENES = {
     "duha": "bright morning street with palm trees, a man stands and then prays",
     "musalla": "inside a mosque with arches, a man sits in worship",
     "saa": "a mosque with a green dome in daylight, a man raises his hands in supplication",
@@ -83,13 +76,11 @@ SAID = re.compile(rf"(?:{PROPHET} ?(?:أنه )?(?:قال|يقول)?|(?:قال|ي
 
 
 def plain(text: str) -> str:
-    """Letters only: no vowels or punctuation, spelling variants folded."""
     text = re.sub(r"[إأآٱ]", "ا", MARKS.sub("", text)).replace("ى", "ي")
     return re.sub(r"\s+", " ", re.sub(r"[^\u0621-\u064a ]", " ", text)).strip()
 
 
 def tidy(text: str) -> str:
-    """Same words, modern placing of the marks: لاَ -> لَا and شَىْءٍ -> شَيْءٍ."""
     text = re.sub(r"[\u200e\u200f\u202a-\u202e]", "", text)
     text = re.sub(r"ل([\u064b-\u0652]*)ا([\u064b\u064d-\u0652\u064e]+)", r"ل\1\2ا", text)
     text = re.sub(r"ى(?=[\u064c-\u0650\u0651\u0652])", "ي", text)
@@ -121,7 +112,6 @@ AFTER_NAME = re.compile(r"^(?: (?:بن|ابن|مالك|الخدري|الأشعر
 
 
 def narrator(chain: str) -> str | None:
-    """The companion: the known name that ends the chain (nobody else may stand after it)."""
     found = []
     for k, v in NARRATORS.items():
         for m in re.finditer(rf"(?:^| ){k}(?= |$)", chain):
@@ -130,12 +120,10 @@ def narrator(chain: str) -> str | None:
     if not found:
         return None
     best = max(found)[1]
-    # "جابر بن سمرة", "عبد الله بن عمرو" and the like are other people than the short name
     return best if len({v for _, v in found}) == 1 else None
 
 
 def pool() -> list[dict]:
-    """Short sayings of the Prophet that stand between one pair of quotation marks."""
     out = []
     for book, chapters in BOOKS.items():
         english = {h["hadithnumber"]: h["text"] for h in fetch(f"eng-{book}")}
@@ -163,7 +151,7 @@ def pool() -> list[dict]:
 def used_grams() -> set[str]:
     out: set[str] = set()
     for f in SCRIPTS.glob("*.txt"):
-        out |= grams(re.sub(r"\[.*?\]", "", f.read_text(encoding="utf-8")))   # whole text: a saying runs over several lines
+        out |= grams(re.sub(r"\[.*?\]", "", f.read_text(encoding="utf-8")))
     for e in json.loads((ROOT / "hadith" / "schedule.json").read_text(encoding="utf-8"))["videos"]:
         out |= grams("".join(re.findall(r"«(.+?)»", e["caption"], re.S)))
     return {g for g in out if len(g.split()) == 4 and "صلي الله عليه" not in g}
@@ -179,7 +167,6 @@ DANGLING = {"ان", "من", "في", "علي", "الي", "عن", "لا", "ما", 
 
 
 def cut_long(words: list[str], limit: int = 10) -> list[list[str]]:
-    """Halve a long run of words where a speaker would breathe."""
     if len(words) <= limit:
         return [words]
 
@@ -192,7 +179,6 @@ def cut_long(words: list[str], limit: int = 10) -> list[list[str]]:
 
 
 def split_lines(saying: str) -> list[str]:
-    """Cut a saying into spoken lines at its own commas, then at natural breaths."""
     out = [" ".join(w) for part in re.findall(r"[^،؟!:.]+[،؟!:.]*", saying) if part.split() for w in cut_long(part.split())]
     merged: list[str] = []
     for line in out:
@@ -240,7 +226,6 @@ def write(h: dict, lines: list[str], scenes: list[str], note: str = "") -> dict:
 
 
 def faults(h: dict, t: dict, n_lines: int) -> list[str]:
-    """What a program can check for certain."""
     bad = []
     for key, low, high in (("opening", 3, 10), ("reflection", 3, 11), ("reminder", 2, 10), ("hook", 2, 8), ("lesson", 3, 14)):
         text = t[key].strip()
@@ -251,7 +236,7 @@ def faults(h: dict, t: dict, n_lines: int) -> list[str]:
             bad.append(f"{key} has characters that do not belong")
         if re.search(r"قال (?:رسول|النبي|الله|تعالى)|رواه|حديث", plain(text)):
             bad.append(f"{key} quotes something")
-        if "عشق" in plain(text):   # not a word for Allah or the Prophet; videos can be approved without the owner now
+        if "عشق" in plain(text):
             bad.append(f"{key} uses the word عشق")
         if key in ("opening", "reflection", "reminder"):
             letters = len(re.findall(r"[\u0621-\u064a]", text))
@@ -268,18 +253,15 @@ def faults(h: dict, t: dict, n_lines: int) -> list[str]:
 
 
 def marks_of(word: str) -> str:
-    """The vowelling of a word without its last letter's vowel and without optional marks (sukun, the vowel before a long letter)."""
     word = re.sub(r"[^\u0621-\u064a\u064b-\u0652\u0670]", "", word).replace("\u0652", "").replace("\u0670", "")
-    word = re.sub(r"([\u064b-\u0650])\u0651", "\u0651\\1", word)              # shadda first, then its vowel
+    word = re.sub(r"([\u064b-\u0650])\u0651", "\u0651\\1", word)
     word = re.sub(r"^ا?ل(?=[\u0621-\u064a])", "ال", word)
     word = re.sub(r"\u064e(?=ا)|\u0650(?=ي(?![\u064b-\u0651]))|\u064f(?=و(?![\u064b-\u0651]))|(?<=[اآ])[\u064b-\u0650]", "", word)
-    word = re.sub(r"(?<=ال)([تثدذرزسشصضطظلن])\u0651", r"\1", word)              # sun letters: the shadda is optional
+    word = re.sub(r"(?<=ال)([تثدذرزسشصضطظلن])\u0651", r"\1", word)
     return re.sub(r"[\u064b-\u0650]+$", "", word)
 
 
 def fix_vowels(sentence: str) -> str | None:
-    """The voice reads the vowel marks as written, so every word needs two votes out of three:
-    the writer's own and two fresh ones given to the bare sentence. None if a word stays unclear."""
     bare = MARKS.sub("", sentence)
     votes = [sentence]
     for heat in (0.0, 0.4):
@@ -293,15 +275,14 @@ def fix_vowels(sentence: str) -> str | None:
     for words in zip(*(v.split() for v in votes)):
         keys = [marks_of(w) for w in words]
         best = max(keys, key=keys.count)
-        if keys.count(best) < 2 or keys[0] != best:  # the writer meant another word: write a simpler sentence instead
+        if keys.count(best) < 2 or keys[0] != best:
             return None
         chosen = [w for w, k in zip(words, keys) if k == best]
-        out.append(max(chosen, key=lambda w: (chosen.count(w), len(w))))   # also settles the last vowel
+        out.append(max(chosen, key=lambda w: (chosen.count(w), len(w))))
     return " ".join(out)
 
 
 def say_again(h: dict, key: str, sentence: str) -> dict:
-    """One sentence in simpler words, when its vowels were not certain."""
     task = {"opening": "افتتاح يشد السامع قبل الحديث", "reflection": "تأمل في معنى الحديث", "reminder": "تذكير عملي في الختام"}[key]
     return llm.ask(
         f"حديث صحيح: «{h['arabic']}»\n\nهذه الجملة ({task}) في فيديو مسموع: {sentence}\n"
@@ -311,7 +292,6 @@ def say_again(h: dict, key: str, sentence: str) -> dict:
 
 
 def settle_vowels(h: dict, t: dict, key: str, n_lines: int) -> bool:
-    """Make sure every vowel of this sentence is certain; False if four wordings were all doubtful."""
     for attempt in range(4):
         fixed = fix_vowels(t[key]) if not faults(h, t, n_lines) else None
         if fixed is not None:
@@ -373,7 +353,6 @@ def save(h: dict, lines: list[str], t: dict) -> str:
 
 
 def recent_scenes() -> list[str]:
-    """Scenes of the newest videos, so neighbours do not look the same."""
     names = [re.sub(r"^hadith-|-[hv]\d+\.mp4$", "", e["file"])
              for e in json.loads((ROOT / "hadith" / "schedule.json").read_text(encoding="utf-8"))["videos"]]
     names += [re.sub(r"^hadith-|-[hv]\d+$", "", p.stem) for p in (ROOT / "hadith" / "drafts").glob("*.mp4")]
@@ -386,14 +365,12 @@ def recent_scenes() -> list[str]:
 
 
 def refusals(reason: str) -> list[dict]:
-    """What the owner refused for this reason on the phone page (refusals.json), newest last."""
     path = ROOT / "refusals.json"
     said = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
     return [r for r in said if r["account"] == "hadith" and r["reason"] == reason]
 
 
 def unwanted_texts() -> str:
-    """For the writer: the sentences around the last refused hadiths, so new ones do not sound like them."""
     out = []
     for r in refusals("words")[-5:]:
         path = SCRIPTS / f"{re.sub(r'^hadith-|-[hv][0-9]+[.]mp4$', '', r['file'])}.txt"
@@ -426,7 +403,7 @@ def ideas(count: int) -> list[str]:
         if pick < 0:
             continue
         h = batch[pick]
-        if not is_new(h["arabic"], seen):  # the same saying can appear in both books
+        if not is_new(h["arabic"], seen):
             continue
         lines = split_lines(h["arabic"])
         free = [s for s in have_scene if s not in scenes_used[-6:]] or have_scene
@@ -442,7 +419,7 @@ def ideas(count: int) -> list[str]:
                         bad.append(f"تشكيل هذه الجملة غير مؤكد، أعد صياغتها بكلمات أبسط: {t[key]}")
                         break
                 verdict = review(h, lines, t) if not bad else None
-            except RuntimeError as exc:  # the model gave no usable answer: take the next hadith
+            except RuntimeError as exc:
                 print(f"  {h['book']} {h['number']}: {exc}", flush=True)
                 break
             if not bad:
@@ -461,7 +438,6 @@ def ideas(count: int) -> list[str]:
 
 
 def unfinished() -> list[str]:
-    """Entries with text but no video, oldest first (left over when an earlier run stopped half way)."""
     made = {re.sub(r"^hadith-|-[hv]\d+$", "", p.stem) for d in ("videos", "drafts") for p in (ROOT / "hadith" / d).glob("*.mp4")}
     refused = set(json.loads(REJECTED.read_text(encoding="utf-8"))) if REJECTED.exists() else set()
     refused |= set(json.loads(HELD.read_text(encoding="utf-8"))) if HELD.exists() else set()

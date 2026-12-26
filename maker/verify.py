@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
-"""Two checks before the owner sees a video, and the note about them in the phone app.
-
-  python maker/verify.py all      every waiting and coming video -> phone-data/checks.json
-  python maker/verify.py FILE     faults of one video file
-
-Text: every letter of the verse or hadith is compared with a source the maker did not use itself where there is one:
-  Quran   the maker reads api.alquran.cloud, this reads Quran.com
-  Hadith  the number in Bukhari or Muslim (hadith-api) and, as a second book copy, AhmedBaset/hadith-json
-Video: black or frozen picture, silence, too quiet, too loud, sound and picture of different length.
+"""Usage:
+  python maker/verify.py all
+  python maker/verify.py FILE
 """
 from __future__ import annotations
 
@@ -25,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECKS = ROOT / "phone-data" / "checks.json"
-RULES = 2   # raise it when the video rules change: everything is looked at again
+RULES = 2
 BOOKS = {"البخاري": "bukhari", "مسلم": "muslim"}
 QURAN = "https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number={}"
 HADITH = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-{}.min.json"
@@ -33,7 +27,7 @@ SECOND = "https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@main/db/by_book/the
 
 
 class NoSource(Exception):
-    """The source could not be read: nothing is known about the text, good or bad."""
+    pass
 
 
 @lru_cache(maxsize=None)
@@ -47,21 +41,17 @@ def web(url: str) -> dict:
     raise NoSource(url.split("/")[2])
 
 
-# ---------------------------------------------------------------- text
 def quran_letters(text: str) -> str:
-    """Letters and vowels as recited. The two sources write pause signs, small signs and carriers differently."""
     text = re.sub(r"[\u0640\u06d6-\u06db\u06dd-\u06e4\u06e7-\u06ed\u06dc\s\u200b-\u200f\ufeff]", "", text)
     text = text.replace("\u06e5", "").replace("\u06e6", "")
-    for hamza in ("\u0654\u064e", "\u064e\u0654"):   # two ways to write the hamza before a long a
+    for hamza in ("\u0654\u064e", "\u064e\u0654"):
         text = text.replace(hamza, "\u0621\u064e")
-    # marks on one letter in one order
     return re.sub(r"[\u064b-\u065f\u0670]+", lambda m: "".join(sorted(m[0])), text)
 
 
 def letters(text: str) -> str:
-    """Hadith: the bare letters, one space between words."""
     text = re.sub(r"[\u0610-\u061a\u064b-\u065f\u0670\u0640\u200b-\u200f\u202a-\u202e\ufeff]", "", text).replace("ﷺ", " صلى الله عليه وسلم ")
-    text = text.replace("ى", "ي")   # the book copies write شيء and شىء, علي and على without a rule
+    text = text.replace("ى", "ي")
     return " ".join(re.sub(r"[^\u0621-\u064a]+", " ", text).split())
 
 
@@ -96,7 +86,6 @@ def second_book(book: str) -> str:
 
 
 def hadith_text(caption: str, spoken: list[str]) -> tuple[list[str], str]:
-    """The quoted words in the caption, and the hadith lines as they stand on the screen."""
     source = re.search(r"📚(.+)", caption)
     found = [(BOOKS[b], int(n)) for b, n in re.findall(r"(البخاري|مسلم)\s*\(?([٠-٩0-9]+)", source[1] if source else "")]
     quotes = re.findall(r"«(.+?)»", caption, re.S)
@@ -118,7 +107,6 @@ def hadith_text(caption: str, spoken: list[str]) -> tuple[list[str], str]:
 
 
 def spoken_lines(name: str) -> list[str]:
-    """The hadith lines of the video, from the timings the picture is drawn with."""
     meta, voice = ROOT / "hadith-render" / "meta" / f"{name}.json", ROOT / "hadith-voice" / "out" / f"{name}.json"
     if not meta.exists() or not voice.exists():
         return []
@@ -129,9 +117,7 @@ def spoken_lines(name: str) -> list[str]:
     return [" ".join(w for w, _, _ in line) for line, label in zip(lines, labels) if label == "الحديث"]
 
 
-# ---------------------------------------------------------------- picture and sound
 def faults(video: Path, tail: float = 6.0) -> list[str]:
-    """tail: the quiet ending both kinds of videos have."""
     p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "json", str(video)],
                        capture_output=True, text=True)
     streams = {s["codec_type"]: float(s.get("duration") or 0) for s in json.loads(p.stdout or "{}").get("streams", [])}
@@ -147,7 +133,7 @@ def faults(video: Path, tail: float = 6.0) -> list[str]:
         return ["the file is damaged"]
     log = r.stderr
     dark = [float(x) for x in re.findall(r"black_start:([\d.]+)", log)]
-    if dark and dark[0] < total - 4:   # the last seconds may fade out
+    if dark and dark[0] < total - 4:
         bad.append(f"black picture at {dark[0]:.0f}s")
     frozen = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", log)]
     if frozen and frozen[0] < total - tail:
@@ -164,7 +150,6 @@ def faults(video: Path, tail: float = 6.0) -> list[str]:
     return bad
 
 
-# ---------------------------------------------------------------- the note for the phone app
 def everything() -> int:
     sys.path.insert(0, str(ROOT / "maker"))
     import keep_ready
@@ -180,7 +165,7 @@ def everything() -> int:
             try:
                 name = re.sub(r"^hadith-|-[hv]\d+\.mp4$", "", f)
                 row["text"], row["source"] = quran_text(f, e["caption"]) if account == "quran" else hadith_text(e["caption"], spoken_lines(name))
-            except NoSource as exc:   # keep what was known
+            except NoSource as exc:
                 print(f"::warning::{f}: {exc} could not be read")
                 row["text"], row["source"] = before.get("text"), before.get("source", "")
             if before.get("rules") == RULES and before.get("size") == e["size"] and "video" in before:
