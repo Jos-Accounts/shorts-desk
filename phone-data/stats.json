@@ -1,5 +1,5 @@
 {
- "at": "2026-12-26T19:12:12+03:00",
+ "at": "2026-12-26T22:23:16+03:00",
  "days": {
   "2026-12-02": {
    "quran": {
@@ -231,8 +231,15 @@
    "quran": {
     "tiktok": {
      "followers": 21,
-     "likes": 4254,
-     "posts": 32
+     "likes": 4307,
+     "posts": 33
+    }
+   },
+   "hadith": {
+    "tiktok": {
+     "followers": 56,
+     "likes": 1067,
+     "posts": 26
     }
    }
   }
