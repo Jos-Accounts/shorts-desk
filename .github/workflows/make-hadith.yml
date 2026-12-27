@@ -43,7 +43,7 @@ jobs:
         run: |
           case "$COUNT" in ''|*[!0-9]*) echo "::error::The number of videos is not valid"; exit 1;; esac
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          pip install -q playwright && playwright install --with-deps chromium >/dev/null
+          pip install -q playwright faster-whisper && playwright install --with-deps chromium >/dev/null
           NEW=$(( COUNT - $(python maker/hadith.py ready) )); [ $NEW -gt 0 ] || NEW=0
           echo "NEW=$NEW" >> "$GITHUB_ENV"
           [ $NEW -eq 0 ] || bash maker/start_model.sh

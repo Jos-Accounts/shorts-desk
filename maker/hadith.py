@@ -190,11 +190,17 @@ def split_lines(saying: str) -> list[str]:
     return merged
 
 
+CASUAL, GENTLE, SMILE = ("[casual, relaxed, friendly, like chatting with a friend]", "[gentle, unhurried]",
+                         "[casual, warm, with a light smile in the voice]")
+SPOKEN = ("opening", "reflection", "reminder")
 STYLE = """أمثلة على الأسلوب المطلوب (من أحاديث أخرى، لا تنسخها):
-- opening: «يَتِيمٌ… يَنْتَظِرُ يَدًا حَانِيَةً.» / «مُؤْمِنٌ… لَا يَخْسَرُ أَبَدًا.» / «قَبْلَ أَنْ تَنَامَ… أَرْبَعُ سُنَنٍ تَحْفَظُ بَيْتَكَ.»
-- reflection: «فِي النِّعْمَةِ شُكْرٌ… وَفِي الْبَلَاءِ صَبْرٌ.» / «أَشْيَاءُ صَغِيرَةٌ… تَبْنِي أُخُوَّةً كَبِيرَةً.»
-- reminder: «فَكُنْ لِأَخِيكَ… سَنَدًا.» / «فَفَرِّجْ عَنْ غَيْرِكَ… يُفَرِّجِ اللَّهُ عَنْكَ.»
+- opening: «عارف إن غصن شوك صغير، ممكن يكون سبب إن ربنا يغفر لك؟» / «بتخلص صلاتك وتقوم على طول؟ طب استنى شوية.» / «عارف إيه آخر حاجة تقولها قبل ما تنام؟»
+- reflection: «شفت؟ حاجة بسيطة خالص، ويمكن محدش خد باله منها.» / «يعني وانت قاعد مكانك، الملايكة بتدعي لك.» / «كلمة بسيطة خالص: الحمد لله.»
+- reminder: «فلو لقيت حاجة في السكة ممكن تأذي حد، شيلها.» / «فخليك قاعد شوية بعد الصلاة، ما تستعجلش.» / «فحافظ عليهم، وما تفوتهمش.»
 - hook: «المؤمنُ للمؤمنِ كالبنيان» / «ثلاثةُ أعمالٍ لا تنقطع بعد الموت»"""
+EGYPTIAN = set("مش ده دي دول اللي بس عشان علشان حاجة حاجه ليه ايه ازاي كده كدة لسه عايز عاوز شوية شويه خالص اوي قوي النهارده انت انتي احنا "
+               "وانت محدش يعني طب ممكن لما بقي برضه جنبك بتاع بتاعك ربنا زي كمان خليك خلي عارف تعرف شفت فلو لو".split())
+FORMAL = set("هل ليس ليست سوف لماذا الذي التي الذين هذا هذه ذلك تلك لقد نحن كيف ماذا لن لم حيث اذ انما ايها".split())
 
 
 def choose(options: list[dict]) -> int:
@@ -211,11 +217,15 @@ def write(h: dict, lines: list[str], scenes: list[str], note: str = "") -> dict:
     numbered = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(lines))
     art = "\n".join(f"- {s}: {SCENES[s]}" for s in scenes)
     return llm.ask(
-        f"أنت كاتب محتوى إسلامي بليغ بالعربية الفصحى. هذا حديث صحيح ({SOURCE[h['book']][1]} {h['number']}):\n«{h['arabic']}»\n"
+        f"أنت مصري لطيف يحكي لصاحبه عن حديث شريف بالعامية المصرية الخفيفة المحترمة. هذا حديث صحيح ({SOURCE[h['book']][1]} {h['number']}):\n«{h['arabic']}»\n"
         f"ترجمته: {h['english']}\n\nاكتب الجمل القصيرة التي تحيط بالحديث في فيديو مسموع.\n{STYLE}\n\n"
-        "القواعد:\n- opening و reflection و reminder: جملة واحدة لكل منها، من 3 إلى 9 كلمات، بالتشكيل الكامل لكل كلمة، نحو سليم.\n"
+        "القواعد:\n- opening و reflection و reminder: كلام مصري عادي كما يُقال فعلًا، من 4 إلى 13 كلمة، بلا تشكيل وبلا فصحى وبلا نقاط متتالية (…).\n"
+        "- opening سؤال أو ملاحظة من الحياة اليومية عن موضوع الحديث نفسه، بحيث يكون الحديث هو الجواب عليه مباشرة.\n"
+        "- reflection يبدأ غالبًا بكلمة «يعني» ويقول معنى الحديث نفسه بكلام بسيط، دون توسيع ولا تعميم ولا إضافة سبب.\n"
+        "- reminder يقترح عملًا واحدًا سهلًا مأخوذًا من الحديث.\n"
+        "- الأسلوب ودود بلا هزار ولا سخرية، وبلا وعظ ثقيل.\n"
         "- المعنى مأخوذ من هذا الحديث فقط: لا وعد بثواب غير مذكور، لا حكم جديد، لا آية، لا حديث آخر، لا تكرار لنص الحديث.\n"
-        "- hook: عنوان جذاب صادق من 3 إلى 7 كلمات.\n- lesson: جملة عملية قصيرة للمنشور من 4 إلى 12 كلمة بلا تشكيل كامل.\n"
+        "- hook: عنوان جذاب صادق من 3 إلى 7 كلمات.\n- lesson: جملة عملية قصيرة للمنشور من 4 إلى 12 كلمة بالفصحى البسيطة بلا تشكيل كامل، وبلا وعد بنتيجة أو ثواب.\n"
         "- opening_en, reflection_en, reminder_en: ترجمة إنجليزية طبيعية لكل جملة.\n"
         f"- lines_en: ترجمة إنجليزية لكل سطر من أسطر الحديث بالترتيب، عددها {len(lines)}:\n{numbered}\n"
         "- keywords: من 2 إلى 4 كلمات مهمة منسوخة كما هي من نص الحديث.\n"
@@ -227,7 +237,7 @@ def write(h: dict, lines: list[str], scenes: list[str], note: str = "") -> dict:
 
 def faults(h: dict, t: dict, n_lines: int) -> list[str]:
     bad = []
-    for key, low, high in (("opening", 3, 10), ("reflection", 3, 11), ("reminder", 2, 10), ("hook", 2, 8), ("lesson", 3, 14)):
+    for key, low, high in (("opening", 3, 15), ("reflection", 3, 16), ("reminder", 2, 15), ("hook", 2, 8), ("lesson", 3, 14)):
         text = t[key].strip()
         n = len(plain(text).split())
         if not low <= n <= high:
@@ -238,70 +248,23 @@ def faults(h: dict, t: dict, n_lines: int) -> list[str]:
             bad.append(f"{key} quotes something")
         if "عشق" in plain(text):
             bad.append(f"{key} uses the word عشق")
-        if key in ("opening", "reflection", "reminder"):
-            letters = len(re.findall(r"[\u0621-\u064a]", text))
-            if len(re.findall(r"[\u064b-\u0652]", text)) < letters * 0.45:
-                bad.append(f"{key} is missing vowel marks")
+        if key in SPOKEN:
+            if len(MARKS.findall(text)) > 6 or "…" in text:
+                bad.append(f"{key} is written like a formal text, not like speech")
+            if FORMAL & set(plain(text).split()):
+                bad.append(f"{key} is not Egyptian: {' '.join(FORMAL & set(plain(text).split()))}")
             if len(grams(text, 3) & grams(h["arabic"], 3)) > 1:
                 bad.append(f"{key} repeats the hadith")
+    if len(EGYPTIAN & set(plain(t["lesson"]).split())) > 1:
+        bad.append("lesson يجب أن يكون بالفصحى البسيطة")
+    if len(EGYPTIAN & {w for key in SPOKEN for w in plain(t[key]).split()}) < 2:
+        bad.append("الجمل ليست بالعامية المصرية")
     for key in ("opening_en", "reflection_en", "reminder_en"):
         if re.search(r"[\u0600-\u06ff]", t[key]) or not 2 <= len(t[key].split()) <= 20:
             bad.append(f"{key} is not a short English sentence")
     if len(t["lines_en"]) != n_lines or any(re.search(r"[\u0600-\u06ff]", x.replace("ﷺ", "")) or len(x) < 3 for x in t["lines_en"]):
         bad.append("lines_en does not match the lines")
     return bad
-
-
-def marks_of(word: str) -> str:
-    word = re.sub(r"[^\u0621-\u064a\u064b-\u0652\u0670]", "", word).replace("\u0652", "").replace("\u0670", "")
-    word = re.sub(r"([\u064b-\u0650])\u0651", "\u0651\\1", word)
-    word = re.sub(r"^ا?ل(?=[\u0621-\u064a])", "ال", word)
-    word = re.sub(r"\u064e(?=ا)|\u0650(?=ي(?![\u064b-\u0651]))|\u064f(?=و(?![\u064b-\u0651]))|(?<=[اآ])[\u064b-\u0650]", "", word)
-    word = re.sub(r"(?<=ال)([تثدذرزسشصضطظلن])\u0651", r"\1", word)
-    return re.sub(r"[\u064b-\u0650]+$", "", word)
-
-
-def fix_vowels(sentence: str) -> str | None:
-    bare = MARKS.sub("", sentence)
-    votes = [sentence]
-    for heat in (0.0, 0.4):
-        got = llm.ask(f"شكّل هذه الجملة تشكيلًا كاملًا صحيحًا نحوًا وصرفًا، دون تغيير أي حرف أو علامة ترقيم أو إضافة كلمة:\n{bare}",
-                      llm.obj(sentence=llm.TEXT), temperature=heat)["sentence"].strip()
-        if plain(got).split() == plain(bare).split() and len(got.split()) == len(sentence.split()):
-            votes.append(got)
-    if len(votes) < 2:
-        return None
-    out = []
-    for words in zip(*(v.split() for v in votes)):
-        keys = [marks_of(w) for w in words]
-        best = max(keys, key=keys.count)
-        if keys.count(best) < 2 or keys[0] != best:
-            return None
-        chosen = [w for w, k in zip(words, keys) if k == best]
-        out.append(max(chosen, key=lambda w: (chosen.count(w), len(w))))
-    return " ".join(out)
-
-
-def say_again(h: dict, key: str, sentence: str) -> dict:
-    task = {"opening": "افتتاح يشد السامع قبل الحديث", "reflection": "تأمل في معنى الحديث", "reminder": "تذكير عملي في الختام"}[key]
-    return llm.ask(
-        f"حديث صحيح: «{h['arabic']}»\n\nهذه الجملة ({task}) في فيديو مسموع: {sentence}\n"
-        "أعد صياغتها بكلمات أبسط وأشهر لا يختلف أحد في تشكيلها، من 3 إلى 8 كلمات، بالتشكيل الكامل، بأسلوب بليغ، "
-        "بلا وعد أو حكم غير مذكور في الحديث وبلا تكرار لنصه. وأعد ترجمتها الإنجليزية.",
-        llm.obj(sentence=llm.TEXT, english=llm.TEXT), temperature=0.8)
-
-
-def settle_vowels(h: dict, t: dict, key: str, n_lines: int) -> bool:
-    for attempt in range(4):
-        fixed = fix_vowels(t[key]) if not faults(h, t, n_lines) else None
-        if fixed is not None:
-            t[key] = fixed
-            return True
-        if attempt < 3:
-            new = say_again(h, key, t[key])
-            print(f"  {key} again: {new['sentence']}", flush=True)
-            t[key], t[f"{key}_en"] = dots(new["sentence"]), new["english"].strip()
-    return False
 
 
 def dots(text: str) -> str:
@@ -315,10 +278,11 @@ def review(h: dict, lines: list[str], t: dict) -> dict:
         f"الحديث: «{h['arabic']}»\nالترجمة المعتمدة: {h['english']}\n\n"
         f"العنوان: {t['hook']}\nالافتتاح: {t['opening']} ({t['opening_en']})\nالتأمل: {t['reflection']} ({t['reflection_en']})\n"
         f"التذكير: {t['reminder']} ({t['reminder_en']})\nدرس المنشور: {t['lesson']}\nترجمة الأسطر:\n{pairs}\n\n"
-        "language_ok: هل العربية سليمة نحوًا وإملاءً وتشكيلًا؟\n"
-        "faithful: هل كل جملة موافقة لمعنى الحديث، بلا وعد أو حكم أو معلومة ليست فيه؟\n"
+        "language_ok: الافتتاح والتأمل والتذكير مكتوبة عمدًا بالعامية المصرية؛ هل هي مصرية طبيعية مفهومة محترمة كما يتكلم الناس؟ وهل العنوان والدرس سليمان؟\n"
+        "faithful: هل كل جملة موافقة لمعنى الحديث، بلا وعد أو حكم أو معلومة ليست فيه؟ (ومنها درس المنشور)\n"
+        "connected: اقرأ الافتتاح ثم الحديث ثم التأمل ثم التذكير كأنك تسمعها لأول مرة: هل الحديث جواب مباشر على الافتتاح، والكلام كله موضوع واحد مترابط منطقيًا؟\n"
         "english_ok: هل الترجمة صحيحة؟\nproblem: إن وُجد خطأ فاذكره باختصار، وإلا فاكتب «لا شيء».",
-        llm.obj(problem={"type": "string", "maxLength": 240}, language_ok=llm.BOOL, faithful=llm.BOOL, english_ok=llm.BOOL), temperature=0.1)
+        llm.obj(problem={"type": "string", "maxLength": 240}, language_ok=llm.BOOL, faithful=llm.BOOL, connected=llm.BOOL, english_ok=llm.BOOL), temperature=0.1)
 
 
 def save(h: dict, lines: list[str], t: dict) -> str:
@@ -328,8 +292,9 @@ def save(h: dict, lines: list[str], t: dict) -> str:
     stop = lambda s: s if re.search(r"[.؟!…]$", s) else s + "."  # noqa: E731
     opening, reflection, reminder = (stop(clean(t[k])) for k in ("opening", "reflection", "reminder"))
     said = [x if i < len(lines) - 1 else stop(x) for i, x in enumerate(lines)]
-    script = [f"[warm, heartfelt, calm] {opening}", "قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ:", *said,
-              f"[softly] {reflection}", f"[warmly] {reminder}"]
+    # a direction right before the hadith itself makes the voice say its first words twice
+    script = [f"{CASUAL} {opening}", f"{GENTLE} النبي صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ قال:", *said,
+              f"{SMILE} {reflection}", reminder]
     in_hadith = set(plain(h["arabic"]).split())
     accent = [MARKS.sub("", w).strip("،.:؟! ") for k in t["keywords"] for w in k.split() if plain(w) in in_hadith and len(plain(w)) > 2]
     hook = clean(t["hook"]).strip(" .")
@@ -414,16 +379,12 @@ def ideas(count: int) -> list[str]:
                 for key in ("opening", "reflection", "reminder", "hook", "lesson"):
                     t[key] = dots(t[key])
                 bad = faults(h, t, len(lines))
-                for key in ("opening", "reflection", "reminder") if not bad else ():
-                    if not settle_vowels(h, t, key, len(lines)):
-                        bad.append(f"تشكيل هذه الجملة غير مؤكد، أعد صياغتها بكلمات أبسط: {t[key]}")
-                        break
                 verdict = review(h, lines, t) if not bad else None
             except RuntimeError as exc:
                 print(f"  {h['book']} {h['number']}: {exc}", flush=True)
                 break
             if not bad:
-                if verdict["language_ok"] and verdict["faithful"] and verdict["english_ok"]:
+                if verdict["language_ok"] and verdict["faithful"] and verdict["connected"] and verdict["english_ok"]:
                     name = save(h, lines, t)
                     made.append(name)
                     seen |= grams(h["arabic"])
