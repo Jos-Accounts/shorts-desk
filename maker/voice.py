@@ -16,6 +16,9 @@ VOICE_ID = (hadith.ROOT / "hadith-voice" / "voice_id.txt").read_text().strip()
 URL = f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE_ID}/with-timestamps?output_format=mp3_44100_128"
 
 
+MODEL = "eleven_v4"
+
+
 def explain(code: int, body: str) -> str:
     if "quota" in body or code == 402:
         return "ElevenLabs credits are used up. New voices will work again when the plan renews or is topped up."
@@ -26,8 +29,8 @@ def explain(code: int, body: str) -> str:
 
 def speak(name: str, key: str) -> None:
     text = (hadith.SCRIPTS / f"{name}.txt").read_text(encoding="utf-8").strip()
-    body = {"text": text, "model_id": "eleven_v3", "language_code": "ar",
-            "voice_settings": {"stability": 0.5, "similarity_boost": 0.8, "style": 0.0, "use_speaker_boost": True}}
+    body = {"text": text, "model_id": MODEL, "language_code": "ar",
+            "voice_settings": {"stability": 0.35, "similarity_boost": 0.75}}
     for n in range(3):
         req = urllib.request.Request(URL, data=json.dumps(body).encode(), headers={"xi-api-key": key, "Content-Type": "application/json"})
         try:
@@ -48,7 +51,7 @@ def speak(name: str, key: str) -> None:
     if "".join(al["characters"]).count("\n") != text.count("\n") or not spoken * 0.25 < seconds < spoken * 2.2:
         raise SystemExit(f"::error::The voice for {name} came back incomplete. Press the button again.")
     hadith.VOICES.mkdir(parents=True, exist_ok=True)
-    data = {"text": text, "voice_id": VOICE_ID, "model": "eleven_v3", "alignment": al}
+    data = {"text": text, "voice_id": VOICE_ID, "model": MODEL, "alignment": al}
     (hadith.VOICES / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     (hadith.VOICES / f"{name}.mp3").write_bytes(base64.b64decode(answer["audio_base64"]))
     print(f"voice: {name} · {seconds:.0f} s", flush=True)

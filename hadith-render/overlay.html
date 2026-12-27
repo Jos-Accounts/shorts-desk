@@ -72,6 +72,7 @@ function seek(t){
     shown=i;
     $('#label').textContent=s?s.label:'';
     $('#cap').innerHTML=s?paint(s.words.map(w=>w[0]),s.accent).join(''):'';
+    const c=$('#cap');c.style.fontSize='';for(let f=92;c.offsetHeight>300&&f>50;f-=6)c.style.fontSize=f+'px';  // never more than two rows
     $('#en').textContent=s&&s.en?`“${s.en}”`:'';
     $('#src').style.top=Math.max(830,$('#en').offsetTop+$('#en').offsetHeight+16)+'px';  // below a two-line translation
   }
