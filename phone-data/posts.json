@@ -1,10 +1,12 @@
 {
  "links": {
   "instagram": {
-   "hadith-baqara-h1.mp4": "https://www.instagram.com/reel/Dhao41jBkLl/"
+   "hadith-baqara-h1.mp4": "https://www.instagram.com/reel/Dhao41jBkLl/",
+   "hadith-madja-h2.mp4": "https://www.instagram.com/reel/DhdM1idMoTo/"
   },
   "tiktok": {
-   "hadith-baqara-h1.mp4": "https://tiktok.com/@haditho_97/video/7723629029722541330"
+   "hadith-baqara-h1.mp4": "https://tiktok.com/@haditho_97/video/7723629029722541330",
+   "hadith-madja-h2.mp4": "https://tiktok.com/@haditho_97/video/7723998883394686215"
   }
  },
  "queued": {
@@ -25,5 +27,5 @@
    "2027-01-01T18:00:00.000Z"
   ]
  },
- "at": "2026-12-27T16:25:26+03:00"
+ "at": "2026-12-27T19:12:09+03:00"
 }
