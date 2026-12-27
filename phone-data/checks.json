@@ -6,13 +6,6 @@
   "source": "https://quran.com/16/97",
   "video": []
  },
- "2026-12-23_28-16-17.mp4": {
-  "rules": 2,
-  "size": 15691934,
-  "text": [],
-  "source": "https://quran.com/28/16-17",
-  "video": []
- },
  "2026-12-24_24-52.mp4": {
   "rules": 2,
   "size": 10856547,
@@ -202,58 +195,51 @@
   "source": "https://quran.com/31/12-13",
   "video": []
  },
- "hadith-baqara-h1.mp4": {
+ "hadith-madja-h2.mp4": {
   "rules": 2,
-  "size": 4809259,
-  "text": [],
-  "source": "https://sunnah.com/bukhari:5009",
-  "video": []
- },
- "hadith-madja-h1.mp4": {
-  "rules": 2,
-  "size": 4647051,
+  "size": 3446855,
   "text": [],
   "source": "https://sunnah.com/bukhari:247",
   "video": []
  },
- "hadith-musalla-h1.mp4": {
+ "hadith-musalla-h2.mp4": {
   "rules": 2,
-  "size": 4396983,
+  "size": 2673368,
   "text": [],
   "source": "https://sunnah.com/bukhari:445",
   "video": []
  },
- "hadith-hamd-h1.mp4": {
+ "hadith-hamd-h2.mp4": {
   "rules": 2,
-  "size": 3719080,
+  "size": 2132793,
   "text": [],
   "source": "https://sunnah.com/muslim:2734",
   "video": []
  },
- "hadith-tahlil-h1.mp4": {
+ "hadith-tahlil-h2.mp4": {
   "rules": 2,
-  "size": 7723153,
+  "size": 4203530,
   "text": [],
   "source": "https://sunnah.com/bukhari:3293",
   "video": []
  },
- "hadith-bardayn-h1.mp4": {
+ "hadith-bardayn-h2.mp4": {
   "rules": 2,
-  "size": 4135901,
+  "size": 2402056,
   "text": [],
   "source": "https://sunnah.com/bukhari:574",
   "video": []
  },
- "hadith-ajaban-h1.mp4": {
+ "hadith-ajaban-h2.mp4": {
   "rules": 2,
-  "size": 3189400,
+  "size": 3107727,
   "text": [],
   "source": "https://sunnah.com/muslim:2999",
   "video": []
  },
- "hadith-m201-h1.mp4": {
+ "hadith-m201-h2.mp4": {
   "rules": 2,
-  "size": 2914743,
+  "size": 2343764,
   "text": [],
   "source": "https://sunnah.com/muslim:201",
   "video": []
