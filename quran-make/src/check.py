@@ -24,6 +24,36 @@ def loudness(video: Path) -> float | None:
     return float(m[-1]) if m else None
 
 
+def edges(video: Path, speech_end: float) -> list[str]:
+    """The recitation must start at once, carry no stray sound at either end, and not be chopped."""
+    def ffmpeg(*args: str) -> str:
+        return subprocess.run([ffmpeg_bin(), "-hide_banner", "-nostats", *args, "-f", "null", "-"],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+
+    def level(start: float, seconds: float) -> float:
+        log = ffmpeg("-ss", f"{start:.3f}", "-t", f"{seconds:.3f}", "-i", str(video), "-vn", "-af", "volumedetect")
+        m = re.search(r"mean_volume: (-?[0-9.]+)", log)
+        return float(m[1]) if m else -91.0
+
+    out = []
+    if level(0, 0.7) < -40:
+        out.append("silence before the recitation starts")
+    if level(speech_end - 0.08, 0.08) > -27:
+        out.append("the recitation is cut off while the voice is still sounding")
+    log = ffmpeg("-t", f"{speech_end:.3f}", "-i", str(video), "-vn", "-af", "silencedetect=noise=-35dB:d=0.35")
+    starts = [float(x) for x in re.findall(r"silence_start: (-?[0-9.]+)", log)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([0-9.]+)", log)]
+    quiet = list(zip(starts, ends + [speech_end] * (len(starts) - len(ends))))
+    if any(a < 1.5 and b - a >= 1.5 for a, b in quiet):
+        out.append("a stray sound and then silence at the start")
+    # a last scrap of voice (under 0.7 s) after a pause: the first letter of the next ayah
+    sound_end = quiet[-1][0] if quiet and quiet[-1][1] >= speech_end - 0.05 else speech_end
+    pauses = [b for a, b in quiet if b < sound_end - 0.05]
+    if pauses and sound_end - pauses[-1] < 0.7:
+        out.append("a scrap of the next ayah at the end")
+    return out
+
+
 def check_video(d: Path) -> list[str]:
     problems: list[str] = []
     v = d / "video.mp4"
@@ -43,11 +73,13 @@ def check_video(d: Path) -> list[str]:
         problems.append(f"size {vs.get('width')}x{vs.get('height')}")
     fps = vs.get("r_frame_rate", "0/1")
     num, den = (int(x) for x in fps.split("/"))
-    if den == 0 or abs(num / den - 30) > 0.01:
+    if den == 0 or abs(num / den - __import__("common").FPS) > 0.01:
         problems.append(f"fps {fps}")
     if aus.get("codec_name") != "aac":
         problems.append(f"audio codec {aus.get('codec_name')}")
     dur = float(meta["format"]["duration"])
+    if src0.get("audio"):
+        problems += edges(v, src0["audio"][-1]["end"])
     if not (MIN_DURATION <= dur <= MAX_DURATION):
         problems.append(f"duration {dur:.2f}s outside 20-60")
     lufs = loudness(v)
@@ -89,6 +121,9 @@ def check_video(d: Path) -> list[str]:
             f = (quran_com.fetch_audio(reciter, src["surah"], item["ayah"]) if cinematic
                  else fetch_ayah_audio(reciter, src["surah"], item["ayah"]))
             real = duration_of(f)
+            trimmed = CACHE / "trim" / f.parent.name / f"{f.stem}.wav"   # opening silence removed
+            if abs(real - item["seconds"]) > 0.05 and trimmed.exists():
+                real = duration_of(trimmed)
             if abs(real - item["seconds"]) > 0.05:
                 problems.append(f"ayah {item['ayah']} audio length changed")
             if abs(item["start"] - t0) > SYNC_TOL:

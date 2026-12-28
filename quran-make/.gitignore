@@ -3,3 +3,4 @@ output/
 assets/footage/*.mp4
 queue.json
 __pycache__/
+assets/footage/smooth/

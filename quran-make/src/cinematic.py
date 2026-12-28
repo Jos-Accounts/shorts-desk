@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,6 +25,8 @@ MIN_SCENE = 9.0
 MAX_SCENE = 16.0
 XFADE = 1.0
 SPEED = 0.7
+SLOW = 0.75
+SOURCE_CAP = 24
 ZOOM = 1.035
 CALM_MAX = 2.9
 RESTLESS = re.compile(r"storm|thunder|time.?lapse|scary|spooky|halloween|meteor", re.I)
@@ -142,36 +145,66 @@ def pick_scenes(entry_id: str, theme: str, n: int) -> list[Path]:
     return [clip_file(order[i % len(order)]["id"]) for i in range(n)]
 
 
+def smooth_clip(src: Path) -> Path:
+    """The background clip once at real 60 fps (motion interpolation, a little slower than filmed).
+    Blending frames instead looked heavy and ghosted, so every output frame is its own picture."""
+    out = src.parent / "smooth" / src.name
+    if out.exists():
+        return out
+    out.parent.mkdir(exist_ok=True)
+    tmp = out.with_name(out.stem + ".part.mp4")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if repo:  # on GitHub the conversion takes long: take the ready copy when there is one
+        url = f"https://github.com/{repo}/releases/download/footage-smooth/{src.name}"
+        if subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(tmp), url]).returncode == 0:
+            tmp.replace(out)
+            return out
+    run([ffmpeg_bin(), "-y", "-v", "error", "-t", f"{SOURCE_CAP}", "-i", str(src), "-an", "-vf",
+         "scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,"
+         f"setpts=PTS/{SLOW},minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+         "format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "16", str(tmp)])
+    tmp.replace(out)
+    return out
+
+
+def long_enough(src: Path, seconds: float, out: Path) -> Path:
+    """A clip shorter than its scene: repeat it with a soft cross-fade (no jump, no stretched frames)."""
+    length = duration_of(src)
+    if length >= seconds + 0.2:
+        return src
+    fade = 1.5
+    n = int((seconds + 0.2 - length) // (length - fade)) + 2
+    graph, cur = [], "0:v"
+    for i in range(1, n):
+        graph.append(f"[{cur}][{i}:v]xfade=transition=fade:duration={fade}:offset={i * (length - fade):.3f}[x{i}]")
+        cur = f"x{i}"
+    run([ffmpeg_bin(), "-y", "-v", "error", *(["-i", str(src)] * n), "-filter_complex", ";".join(graph),
+         "-map", f"[{cur}]", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "15", str(out)])
+    return out
+
+
 def scene_clip(src: Path, seconds: float, out: Path, w: int, h: int, zoom_in: bool,
                fade_in: float, fade_out: float, seed: int, offset: float | None = None,
                xpos: float | None = None, temp: float | None = None) -> Path:
+    src = long_enough(smooth_clip(src), seconds, out.with_name(f"{out.stem}_long.mp4"))
     src_len = duration_of(src)
-    speed = SPEED
-    if BACKGROUND == "owner":
-        speed = max(0.35, min(OWNER_SPEED, (src_len - 0.6) / seconds))
-    need = seconds * speed
-    usable = max(0.0, src_len - need - 0.5)
+    usable = max(0.0, src_len - seconds - 0.2)
     if offset is None:
-        offset = 0.5 + (seed % 1000) / 1000 * usable if usable > 0 else 0.0
-    loop = ["-stream_loop", "-1"] if src_len < need + 0.6 else []
-    z0, z1 = (1.0, ZOOM) if zoom_in else (ZOOM, 1.0)
+        offset = (seed % 1000) / 1000 * usable
     dk = float(ENV_DARKEN) if ENV_DARKEN else {"dark": DARK_DARKEN, "mix": MIX_DARKEN,
                                                 "owner": OWNER_DARKEN}.get(BACKGROUND, DARKEN)
     sat = 1.0 if BACKGROUND == "mix" else 0.95
     xcrop = f":x='(iw-{w})*{xpos}'" if xpos is not None else ""
     warm = f"colortemperature=temperature={temp:.0f}," if temp else ""
-    zexpr = f"({z0}+({z1}-{z0})*t/{seconds:.3f})"
-    vf = (f"setpts=PTS/{speed},scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}{xcrop},"
-          f"scale=w='ceil({w}*{zexpr}/2)*2':h='ceil({h}*{zexpr}/2)*2':eval=frame:flags=bicubic,"
-          f"crop={w}:{h},minterpolate=fps={FPS}:mi_mode=blend,"
-          f"{warm}eq=contrast=1.08:saturation={sat}:gamma=0.95,"
+    vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}{xcrop},"
+          f"fps={FPS},{warm}eq=contrast=1.08:saturation={sat}:gamma=0.95,"
           "curves=all='0/0 0.25/0.19 0.6/0.62 1/0.97',"
           f"colorchannelmixer={dk}:0:0:0:0:{dk}:0:0:0:0:{dk}:0,"
           "vignette=angle=PI/5,"
           + (f"fade=t=in:st=0:d={fade_in:.2f}," if fade_in > 0 else "")
           + (f"fade=t=out:st={seconds - fade_out:.3f}:d={fade_out:.2f}," if fade_out > 0 else "") +
           "format=yuv420p")
-    run([ffmpeg_bin(), "-y", "-v", "error", *loop, "-ss", f"{offset:.2f}", "-i", str(src), "-an",
+    run([ffmpeg_bin(), "-y", "-v", "error", "-ss", f"{offset:.2f}", "-i", str(src), "-an",
          "-t", f"{seconds:.3f}", "-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "17",
          "-r", str(FPS), str(out)])
     return out
@@ -230,6 +263,23 @@ def group_scenes(phrases: list[dict], total: float) -> list[tuple[float, float]]
     return list(zip(cuts[:-1], cuts[1:]))
 
 
+def trim_lead(audio: Path, rec: tuple) -> tuple[Path, tuple]:
+    """Some recitation files open with over a second of silence: keep a quarter second, move the word times."""
+    log = subprocess.run([ffmpeg_bin(), "-hide_banner", "-nostats", "-i", str(audio), "-af",
+                          "silencedetect=noise=-40dB:d=0.1", "-f", "null", "-"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    m = re.search(r"silence_start: (-?[0-9.]+)[\s\S]*?silence_end: ([0-9.]+)", log)
+    if not m or float(m[1]) > 0.3 or float(m[2]) <= 0.4:
+        return audio, rec
+    cut = float(m[2]) - 0.25
+    out = CACHE / "trim" / audio.parent.name / f"{audio.stem}.wav"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    run([ffmpeg_bin(), "-y", "-v", "error", "-i", str(audio), "-af",
+         f"atrim=start={cut:.3f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(out)])
+    ms = round(cut * 1000)
+    return out, (rec[0], [(p, max(0, a - ms), max(0, b - ms)) for p, a, b in rec[1]], rec[2])
+
+
 def make(entry: dict, out_dir: Path, date_label: str, aspect: str = "16x9") -> Path:
     from make_video import build_audio, build_caption
     w, h = ASPECTS[aspect]
@@ -242,6 +292,7 @@ def make(entry: dict, out_dir: Path, date_label: str, aspect: str = "16x9") -> P
     qpc = [quran_com.qpc_text(surah, a) for a in range(a1, a2 + 1)]
     rec = [quran_com.recitation(rkey, surah, a) for a in range(a1, a2 + 1)]
     audio_files = [quran_com.fetch_audio(rkey, surah, a) for a in range(a1, a2 + 1)]
+    audio_files[0], rec[0] = trim_lead(audio_files[0], rec[0])
     durs = [duration_of(f) for f in audio_files]
     speech = sum(durs)
     total = max(MIN_DURATION, speech + TAIL)

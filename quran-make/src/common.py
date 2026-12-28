@@ -20,7 +20,7 @@ PLAN_CSV = CONTENT / "plan.csv"
 USER_AGENT = "quran-shorts-pipeline/1.0 (personal project; contact: owner)"
 
 W, H = 1080, 1920
-FPS = 30
+FPS = 60
 MIN_DURATION = 20.0
 MAX_DURATION = 60.0
 

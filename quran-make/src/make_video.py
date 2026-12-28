@@ -158,13 +158,14 @@ def make_loop(clip: Path, seconds: float, out: Path) -> Path:
 
 
 def build_audio(files: list[Path], total: float, out: Path) -> Path:
-    lst = out.with_suffix(".txt")
-    for f in files:
-        shutil.copyfile(f, out.parent / f.name)
-    lst.write_text("".join(concat_line(f) for f in files), encoding="utf-8")
     raw = out.with_name(out.stem + "_raw.wav")
-    run([ffmpeg_bin(), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst.name,
-         "-af", "aresample=48000,apad", "-t", f"{total:.3f}", "-c:a", "pcm_s16le", raw.name],
+    # concat filter, not the concat demuxer: the demuxer silently stops after a trimmed .wav followed by .mp3
+    cmd = [ffmpeg_bin(), "-y", "-v", "error"]
+    for f in files:
+        cmd += ["-i", str(Path(f).resolve())]
+    graph = "".join(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}];" for i in range(len(files)))
+    graph += "".join(f"[a{i}]" for i in range(len(files))) + f"concat=n={len(files)}:v=0:a=1,apad[a]"
+    run(cmd + ["-filter_complex", graph, "-map", "[a]", "-t", f"{total:.3f}", "-c:a", "pcm_s16le", raw.name],
         cwd=str(out.parent))
     p = subprocess.run([ffmpeg_bin(), "-hide_banner", "-nostats", "-i", raw.name, "-af",
                         "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
