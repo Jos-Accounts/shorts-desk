@@ -13,13 +13,6 @@
   "source": "https://quran.com/10/62-64",
   "video": []
  },
- "v2-2026-12-25_75-1-3.mp4": {
-  "rules": 2,
-  "size": 16826293,
-  "text": [],
-  "source": "https://quran.com/75/1-3",
-  "video": []
- },
  "v2-2026-12-26_2-208-209.mp4": {
   "rules": 2,
   "size": 19277091,
@@ -195,13 +188,6 @@
   "source": "https://quran.com/31/12-13",
   "video": []
  },
- "hadith-b3257-h1.mp4": {
-  "rules": 2,
-  "size": 2302739,
-  "text": [],
-  "source": "https://sunnah.com/bukhari:3257",
-  "video": []
- },
  "hadith-b6407-h1.mp4": {
   "rules": 2,
   "size": 3158227,
@@ -214,13 +200,6 @@
   "size": 3109137,
   "text": [],
   "source": "https://sunnah.com/muslim:35",
-  "video": []
- },
- "hadith-musalla-h2.mp4": {
-  "rules": 2,
-  "size": 2673368,
-  "text": [],
-  "source": "https://sunnah.com/bukhari:445",
   "video": []
  },
  "hadith-hamd-h2.mp4": {
@@ -256,6 +235,13 @@
   "size": 2343764,
   "text": [],
   "source": "https://sunnah.com/muslim:201",
+  "video": []
+ },
+ "hadith-b3257-h1.mp4": {
+  "rules": 2,
+  "size": 2302739,
+  "text": [],
+  "source": "https://sunnah.com/bukhari:3257",
   "video": []
  }
 }
