@@ -1,23 +1,23 @@
 {
-  "checked_at": "2026-12-30T19:23+03:00",
+  "checked_at": "2026-12-31T19:21+03:00",
   "ok": true,
   "problems": [],
   "fixed": [],
   "info": [
-    "Posted: hadith-hamd-h2.mp4 (Tue 29 Dec 18:00) at Tue 29 Dec 18:16 https://www.instagram.com/reel/DhiXgjcpc_U/",
     "Posted: hadith-tahlil-h2.mp4 (Wed 30 Dec 18:00) at Wed 30 Dec 18:17 https://www.instagram.com/reel/Dhk8dUsNChe/",
-    "Posted TikTok: hadith-hamd-h2.mp4 (Tue 29 Dec 18:00) at Tue 29 Dec 18:06 https://tiktok.com/@haditho_97/video/7724742468650028308",
+    "Posted: hadith-bardayn-h2.mp4 (Thu 31 Dec 18:00) at Thu 31 Dec 18:19 https://www.instagram.com/reel/DhnhXveM6wk/",
     "Posted TikTok: hadith-tahlil-h2.mp4 (Wed 30 Dec 18:00) at Wed 30 Dec 18:08 https://tiktok.com/@haditho_97/video/7725113936101838086",
+    "Posted TikTok: hadith-bardayn-h2.mp4 (Thu 31 Dec 18:00) at Thu 31 Dec 18:10 https://tiktok.com/@haditho_97/video/7725485280609832198",
     "hadith-buffer.yml: 2 successful run(s) in the last 26 hours, 0 failed."
   ],
   "videos_left": 5,
-  "last_date": "2027-01-04",
+  "last_date": "2027-01-05",
   "queued": [
-    "2026-12-31 18:00",
     "2027-01-01 18:00",
     "2027-01-02 18:00",
     "2027-01-03 18:00",
-    "2027-01-04 18:00"
+    "2027-01-04 18:00",
+    "2027-01-05 18:00"
   ],
   "queued_extras": []
 }
