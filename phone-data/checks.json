@@ -13,13 +13,6 @@
   "source": "https://quran.com/10/62-64",
   "video": []
  },
- "v2-2026-12-27_4-110-111.mp4": {
-  "rules": 2,
-  "size": 11633481,
-  "text": [],
-  "source": "https://quran.com/4/110-111",
-  "video": []
- },
  "v2-2026-12-28_25-71-73.mp4": {
   "rules": 2,
   "size": 23914289,
@@ -181,18 +174,11 @@
   "source": "https://quran.com/31/12-13",
   "video": []
  },
- "hadith-m35-h1.mp4": {
+ "hadith-m553-h1.mp4": {
   "rules": 2,
-  "size": 3109137,
+  "size": 3965853,
   "text": [],
-  "source": "https://sunnah.com/muslim:35",
-  "video": []
- },
- "hadith-tahlil-h2.mp4": {
-  "rules": 2,
-  "size": 4203530,
-  "text": [],
-  "source": "https://sunnah.com/bukhari:3293",
+  "source": "https://sunnah.com/muslim:553",
   "video": []
  },
  "hadith-bardayn-h2.mp4": {
@@ -228,6 +214,13 @@
   "size": 3158227,
   "text": [],
   "source": "https://sunnah.com/bukhari:6407",
+  "video": []
+ },
+ "hadith-m35-h1.mp4": {
+  "rules": 2,
+  "size": 3109137,
+  "text": [],
+  "source": "https://sunnah.com/muslim:35",
   "video": []
  }
 }

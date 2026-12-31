@@ -1,29 +1,32 @@
 {
  "links": {
   "instagram": {
-   "hadith-hamd-h2.mp4": "https://www.instagram.com/reel/DhiXgjcpc_U/",
-   "hadith-tahlil-h2.mp4": "https://www.instagram.com/reel/Dhk8dUsNChe/"
+   "hadith-tahlil-h2.mp4": "https://www.instagram.com/reel/Dhk8dUsNChe/",
+   "hadith-bardayn-h2.mp4": "https://www.instagram.com/reel/DhnhXveM6wk/"
   },
   "tiktok": {
-   "hadith-hamd-h2.mp4": "https://tiktok.com/@haditho_97/video/7724742468650028308",
-   "hadith-tahlil-h2.mp4": "https://tiktok.com/@haditho_97/video/7725113936101838086"
+   "hadith-tahlil-h2.mp4": "https://tiktok.com/@haditho_97/video/7725113936101838086",
+   "hadith-bardayn-h2.mp4": "https://tiktok.com/@haditho_97/video/7725485280609832198"
   }
  },
  "queued": {
   "instagram": [
+   "2026-12-31T17:00:00.000Z",
    "2026-12-31T18:00:00.000Z",
    "2027-01-01T18:00:00.000Z",
    "2027-01-02T18:00:00.000Z",
    "2027-01-03T18:00:00.000Z",
-   "2027-01-04T18:00:00.000Z"
+   "2027-01-04T18:00:00.000Z",
+   "2027-01-05T18:00:00.000Z"
   ],
   "tiktok": [
    "2026-12-31T18:00:00.000Z",
    "2027-01-01T18:00:00.000Z",
    "2027-01-02T18:00:00.000Z",
    "2027-01-03T18:00:00.000Z",
-   "2027-01-04T18:00:00.000Z"
+   "2027-01-04T18:00:00.000Z",
+   "2027-01-05T18:00:00.000Z"
   ]
  },
- "at": "2026-12-30T22:35:43+03:00"
+ "at": "2026-12-31T19:28:02+03:00"
 }
